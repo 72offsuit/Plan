@@ -1,0 +1,2438 @@
+# Software Requirements Specification (SRS)
+## AI 기반 고객 이탈 예측 및 리텐션 ROI 최적화 시스템
+
+**Document Version:** v2.0  
+**Status:** Implementation Baseline / Assignment-aligned  
+**Based on:** `AI_ROI_과제내용.pdf`, `AI_Retention_ROI_PRD_v2.md`  
+**Source Priority:** Assignment Original PDF > Latest PRD > Implementation Decisions  
+**Target Runtime:** Python 3.10+, PyTorch 2.0+, Docker / Docker Compose, CPU  
+**Submission Unit:** Public GitHub Repository  
+**Required Bootstrap Command:** `docker-compose up`
+
+---
+
+# 0. 문서 목적
+
+본 SRS는 과제 원문에서 요구하는 기능을 실제 구현 가능한 소프트웨어 요구사항으로 변환하고, 최신 PRD v2에서 확정한 프로젝트 설계를 기술 수준으로 구체화한다.
+
+본 시스템은 단순 Churn Prediction Model이 아니라 다음 전체 흐름을 구현한다.
+
+```text
+Virtual Grocery Commerce Context
+        ↓
+Customer Persona / Behavior Definition
+        ↓
+Environment Freeze
+        ↓
+Customer Behavior Simulator
+        ↓
+Raw Event Log
+        ↓
+Cohort / Journey / Feature Engineering
+        ↓
+ML + DL Churn Prediction
+        ↓
+Uplift Modeling
+        ↓
+12M CLV
+        ↓
+6+ Customer Segmentation
+        ↓
+Priority / Retention Strategy
+        ↓
+Budget Optimization
+        ↓
+A/B Test
+        ↓
+Retention / Incremental Profit / ROI
+        ↓
+Monitoring / Dashboard
+        ↓
+Final Holdout Evaluation
+```
+
+---
+
+# 1. 요구사항 분류 및 우선순위
+
+- **[MUST]** 과제 원문 필수 요구사항
+- **[PROJECT]** 최신 PRD에서 확정한 프로젝트 요구사항
+- **[SHOULD]** 과제 권장 가이드 또는 구현 품질 권고
+- **[OPTIONAL]** 보너스/확장 범위
+- **[TBD]** 구현 전 Freeze가 필요한 값
+
+충돌 시 우선순위:
+
+```text
+1. 과제 원문 PDF
+2. 최신 PRD v2
+3. 본 SRS 구현 제안
+```
+
+---
+
+# 2. 시스템 목표
+
+## 2.1 Business Goal
+
+**[PROJECT]** 고정된 Customer Environment에서 Rule-based Marketing 대비 AI 기반 Retention Strategy가 다음 지표를 얼마나 개선하는지 검증한다.
+
+- Retention Rate
+- Churn Rate
+- Repurchase Rate
+- Incremental Profit
+- ROI
+- AI ROI
+
+## 2.2 Assignment Success Goal
+
+**[MUST]** 다음 End-to-End 기능을 구현한다.
+
+1. 고객 행동 Simulator
+2. Cohort / Customer Journey 분석
+3. Feature Engineering
+4. ML 기반 Churn Prediction
+5. DL 기반 Churn Prediction
+6. Uplift Modeling
+7. CLV Prediction
+8. Customer Segmentation / Priority
+9. Retention Strategy / Budget Optimization
+10. A/B Test
+11. Integrated Dashboard
+12. Model Monitoring
+13. Documentation / Code Quality
+
+---
+
+# 3. 최종 제출 인터페이스
+
+## 3.1 이탈 예측 파이프라인
+
+```bash
+python src/main.py --mode train
+```
+
+필수 결과:
+
+- `models/`에 학습 모델 저장
+- `results/`에 AUC-ROC 결과 저장
+- `results/shap_summary.png` 생성
+- ML/DL/Ensemble 비교 결과 저장
+
+## 3.2 Uplift 기반 고객 세그먼테이션
+
+```bash
+python src/main.py --mode uplift
+```
+
+필수 결과:
+
+- 고객별 Uplift Score
+- Persuadables / Sure Things / Lost Causes / Sleeping Dogs
+- CSV 저장
+- Qini Curve 또는 Uplift Curve 저장
+
+## 3.3 예산 최적화
+
+```bash
+python src/main.py --mode optimize --budget 50000000
+```
+
+필수 결과:
+
+- 세그먼트별 예산 배분
+- 예상 Saved Customer / Conversion
+- 예상 Revenue
+- 예상 ROI
+
+## 3.4 통합 대시보드
+
+```text
+http://localhost:8501
+```
+
+필수 표시:
+
+- 이탈 위험 현황
+- Cohort Retention
+- Uplift 4분면
+- CLV
+- 6+ Segment
+- Budget Optimization
+- A/B Test
+- Priority Target List
+
+---
+
+# 4. 시스템 범위
+
+## 4.1 In Scope
+
+### A. Virtual Grocery Commerce Context [PROJECT]
+
+- 반복구매형 온라인 장보기 서비스
+- 신선식품 / 간편식 / 유제품 / 음료 / 생활용품
+- 약 30~50개 UI Product
+- Product / Price / Cost
+- Cart / Purchase Funnel
+- Coupon / Free Shipping / Win-back / Reminder
+- Event Definition
+
+Commerce는 Production 시스템이 아니라 Simulator와 실험을 해석 가능하게 하는 통제된 Context이다.
+
+### B. Customer Behavior Simulator & Tester
+
+- 6+ Persona
+- Hidden Traits
+- 20,000+ Customer
+- 12+ Months
+- Treatment/Control Assignment
+- Behavior Change
+- Marketing Response
+- Churn
+- Event Log
+- Seed Reproducibility
+
+### C. AI Decision & ROI System
+
+- Cohort / Journey
+- Feature Store
+- Churn ML/DL
+- Uplift
+- CLV
+- 6+ Segmentation
+- Priority Score
+- Budget Optimization
+- A/B Test
+- ROI
+- Dashboard
+- Monitoring
+
+## 4.2 Out of Scope
+
+- 실제 결제/배송/재고/WMS/OMS
+- 판매자 정산
+- 실제 환불/교환
+- Search/Recommendation 고도화
+- Dynamic Pricing
+- UI/UX A/B Test
+- 실제 CRM 연동
+- 실제 고객 데이터
+- 실제 마켓컬리 브랜드/UI 복제
+
+---
+
+# 5. 논리 아키텍처
+
+```text
+┌──────────────────────────────────────┐
+│ Virtual Grocery Commerce Context    │
+│ Product / Funnel / Treatment / Cost │
+└──────────────────┬───────────────────┘
+                   ↓
+┌──────────────────────────────────────┐
+│ Customer Definition                 │
+│ Persona / Hidden Trait / Cycle      │
+└──────────────────┬───────────────────┘
+                   ↓
+           ENVIRONMENT FREEZE
+                   ↓
+┌──────────────────────────────────────┐
+│ Customer Simulator                  │
+│ 20K+ / 12M+ / Daily Tick / T-C     │
+└──────────────────┬───────────────────┘
+                   ↓ Raw Events
+┌──────────────────────────────────────┐
+│ Analytics & Feature Pipeline        │
+│ Cohort / Journey / RFM / Sequence   │
+└──────────────┬───────────────────────┘
+               ↓
+      ┌────────────────────┐
+      │ Churn ML + DL      │
+      │ Ensemble / SHAP    │
+      └──────────┬─────────┘
+                 ↓
+      ┌────────────────────┐
+      │ Uplift → CLV       │
+      │ Segment → Priority │
+      └──────────┬─────────┘
+                 ↓
+      ┌────────────────────┐
+      │ Budget Optimization│
+      └──────────┬─────────┘
+                 ↓
+      ┌────────────────────┐
+      │ A/B Test / ROI     │
+      └──────────┬─────────┘
+                 ↓
+      ┌────────────────────┐
+      │ Dashboard/Monitoring│
+      └────────────────────┘
+```
+
+---
+
+# 6. 실행 및 배포 요구사항
+
+## SYS-001 Docker Compose [MUST]
+
+```bash
+docker-compose up
+```
+
+하나로 전체 제출 대상 시스템이 실행되어야 한다.
+
+**Acceptance Criteria**
+
+- Fresh clone에서 build 성공
+- Dashboard 실행
+- Config 로드 성공
+- 필요한 volume/directories 자동 생성
+- 필수 결과가 없는 초기 상태에서는 생성/실행 안내 제공
+- 비밀번호/Secret 하드코딩 금지
+
+## SYS-002 CPU Compatibility [MUST]
+
+Simulator, ML, DL, Uplift, CLV, Optimization, Dashboard 모두 CPU에서 동작해야 한다.
+
+## SYS-003 Runtime [MUST]
+
+```text
+Python >= 3.10
+PyTorch >= 2.0
+```
+
+## SYS-004 Main CLI [MUST]
+
+```bash
+python src/main.py --mode train
+python src/main.py --mode uplift
+python src/main.py --mode optimize --budget <KRW>
+```
+
+권장 확장:
+
+```bash
+python src/main.py --mode evaluate
+python src/main.py --mode monitor
+python src/main.py --mode full
+```
+
+---
+
+# 7. Configuration Specification
+
+## CFG-001 `config/simulator_config.yaml`
+
+최소 관리 항목:
+
+```yaml
+simulation:
+  mode: main
+  num_customers: 20000
+  simulation_days: 365
+  tick: daily
+  random_seed: 42
+
+personas:
+  vip_loyal: {}
+  loyal: {}
+  price_sensitive: {}
+  explorer: {}
+  churn_progressing: {}
+  new_customer: {}
+
+churn:
+  no_purchase_days: TBD
+  no_login_days: TBD
+  rule_operator: OR
+
+experiment:
+  assignment_method: random
+  treatment_min_size: 10000
+  control_min_size: 10000
+```
+
+## CFG-002 `config/model_config.yaml`
+
+```yaml
+split:
+  method: temporal
+  train_ratio: TBD
+  validation_ratio: TBD
+  test_ratio: TBD
+
+ml:
+  models: [TBD, TBD]
+  cv_folds: 5
+  imbalance_method: TBD
+  tuning_method: TBD
+
+dl:
+  architecture: TBD
+  sequence_length: TBD
+  embedding_dim: TBD
+  early_stopping_patience: TBD
+```
+
+## CFG-003 `config/experiment_config.yaml`
+
+```yaml
+uplift:
+  treatment_id: TBD
+  methods: [TBD, TBD]
+
+ab_test:
+  alpha: 0.05
+  target_power: 0.8
+  primary_metric: churn_rate
+
+holdout:
+  enabled: true
+  development_seed: TBD
+  final_holdout_seed: TBD
+```
+
+## CFG-004 `config/economic_config.yaml`
+
+- Shipping Fee
+- Product Cost Ratio
+- Treatment Cost
+- Message Cost
+- Campaign Cost
+- Base Budget
+- AI Development / Operating / Monitoring Cost
+- Cost Amortization Period
+
+모두 Config로 관리한다.
+
+---
+
+# 8. Virtual Grocery Commerce Requirements
+
+## COM-001 Category [PROJECT]
+
+최소 5개:
+
+```text
+fresh_food
+meal_solution
+dairy
+beverage
+household
+```
+
+## COM-002 Product Catalog [PROJECT]
+
+UI 기준 약 30~50개.
+
+```text
+product_id
+product_name
+category
+selling_price
+unit_cost
+gross_margin
+active_status
+```
+
+## COM-003 Commerce Funnel [PROJECT]
+
+```text
+Visit → Product View → Add To Cart → Checkout → Purchase → Return Visit → Repurchase
+```
+
+## COM-004 Lifecycle Funnel
+
+```text
+Signup → First Purchase → Repurchase → Loyal → At Risk → Churn
+```
+
+## COM-005 Treatment Space [PROJECT]
+
+```text
+T0 No Treatment
+T1 Free Shipping
+T2 Fixed Amount Coupon
+T3 Strong Win-back Coupon
+T4 Repurchase Reminder
+```
+
+과제 필수 Uplift MVP는 우선 Binary Treatment로 구성한다.
+
+```text
+Control = T0
+Treatment = 선택된 단일 Treatment
+```
+
+---
+
+# 9. Customer Simulator Requirements
+
+## SIM-001 Persona [MUST]
+
+`config/simulator_config.yaml`에 최소 다음 6개 Persona를 정의한다.
+
+1. VIP 충성고객
+2. 일반충성고객
+3. 가격민감형
+4. 탐색형
+5. 이탈진행형
+6. 신규가입자
+
+각 Persona는 행동 파라미터와 Population Ratio를 가진다.
+
+## SIM-002 Hidden Trait [PROJECT]
+
+```text
+base_visit_frequency
+base_purchase_probability
+average_order_value
+purchase_cycle
+price_sensitivity
+coupon_sensitivity
+shipping_fee_sensitivity
+brand_loyalty
+repurchase_propensity
+base_churn_propensity
+marketing_responsiveness
+marketing_fatigue
+search_propensity
+cart_abandonment_propensity
+cs_contact_propensity
+review_propensity
+```
+
+Hidden Trait Table은 Feature Store와 분리한다.
+
+## SIM-003 Scale [MUST]
+
+Main:
+
+```text
+customers >= 20,000
+simulation period >= 12 months
+```
+
+Small:
+
+```text
+customers = 5,000
+simulation period = 6 months
+```
+
+## SIM-004 Treatment / Control [MUST]
+
+```text
+Treatment >= 10,000
+Control >= 10,000
+```
+
+- group label 저장
+- random seed 저장
+- size validation 필수
+
+## SIM-005 Generated Churn Rate [MUST]
+
+```text
+15% <= churn_rate <= 25%
+```
+
+AI 결과를 본 뒤 이 수치를 맞추기 위한 사후 Simulator 튜닝은 금지한다.
+
+## SIM-006 Event Type [MUST]
+
+최소 8개 이상. 표준 Event Set:
+
+```text
+session_start
+page_view
+search
+product_view
+add_to_cart
+remove_from_cart
+checkout_start
+purchase
+coupon_exposed
+coupon_clicked
+coupon_use
+campaign_exposed
+push_sent
+review
+cs_contact
+return_visit
+```
+
+Derived State:
+
+```text
+inactive
+at_risk
+churn
+```
+
+`churn` State/Event는 Training Feature로 사용하지 않는다.
+
+## SIM-007 Time-based Behavior Change [MUST]
+
+필수 표현:
+
+- Visit Frequency 감소
+- Purchase Cycle 증가
+- Session Duration 감소
+
+프로젝트 추가:
+
+- Cart Abandonment 변화
+- Search-to-Purchase Conversion 변화
+- Coupon Response 변화
+- Repurchase Probability 변화
+
+## SIM-008 Marketing Response [MUST]
+
+고객별/Persona별로 최소 다음 반응을 표현한다.
+
+```text
+Positive
+Neutral
+Negative
+```
+
+Uplift 관점에서 Persuadable / Sure Thing / Lost Cause / Sleeping Dog가 생성 가능해야 한다.
+
+## SIM-009 Churn Configurability [MUST]
+
+Churn 정의는 Config 변경 가능해야 한다.
+
+과제 예시:
+
+```text
+30일 미구매 OR 60일 미접속
+```
+
+프로젝트 초기 가설:
+
+```text
+At Risk = 28일 미구매
+Churn = 42일 이상 미구매
+```
+
+단, Freeze 전 최종 결정한다.
+
+## SIM-010 Treatment Assignment [MUST]
+
+Random Assignment 또는 Propensity Score Matching을 지원한다.
+
+프로젝트 기본값은 Random Assignment.
+
+Balance Check 최소 항목:
+
+- Persona Distribution
+- Historical Purchase Count
+- AOV
+- Recency
+- Baseline Churn Risk
+
+## SIM-011 Reproducibility
+
+동일 `simulator_version + customer_seed + random_seed + config_version`이면 결과를 재현할 수 있어야 한다.
+
+
+---
+
+# 10. Data Model
+
+## DATA-001 Customer Master
+
+```text
+customer_id
+signup_date
+persona
+initial_state
+customer_seed
+treatment_group
+service_version
+customer_version
+simulator_version
+```
+
+## DATA-002 Hidden Trait Table
+
+```text
+customer_id
+base_visit_frequency
+base_purchase_probability
+purchase_cycle
+price_sensitivity
+coupon_sensitivity
+shipping_fee_sensitivity
+brand_loyalty
+marketing_responsiveness
+marketing_fatigue
+...
+```
+
+**Integrity Rule**
+
+- Feature Store Join 금지
+- ML/DL Input 금지
+- Dashboard Targeting 근거로 직접 사용 금지
+
+## DATA-003 Event Log
+
+```text
+event_id
+customer_id
+timestamp
+event_type
+session_id
+product_id
+category
+quantity
+unit_price
+order_id
+order_amount
+coupon_id
+campaign_id
+treatment_id
+treatment_group
+experiment_id
+session_duration
+page_type
+service_version
+customer_version
+simulator_version
+random_seed
+```
+
+## DATA-004 Marketing Action
+
+```text
+campaign_id
+treatment_id
+treatment_type
+minimum_order_amount
+discount_amount
+discount_rate
+shipping_discount
+message_cost
+campaign_cost
+valid_from
+valid_to
+```
+
+## DATA-005 Churn Prediction
+
+```text
+customer_id
+prediction_timestamp
+model_version
+feature_version
+churn_probability
+predicted_label
+threshold
+```
+
+## DATA-006 Uplift Prediction
+
+```text
+customer_id
+uplift_model_version
+baseline_outcome_probability
+treatment_outcome_probability
+uplift_score
+uplift_segment
+```
+
+## DATA-007 CLV Prediction
+
+```text
+customer_id
+clv_model_version
+predicted_clv_12m
+clv_percentile
+high_value_flag
+```
+
+## DATA-008 AI Segment
+
+```text
+customer_id
+segment
+churn_probability
+uplift_score
+predicted_clv_12m
+priority_score
+recommended_action
+expected_action_cost
+expected_incremental_value
+```
+
+---
+
+# 11. Dataset Pipeline Requirements
+
+## PIPE-001 Reproducible Build [SHOULD]
+
+```bash
+python src/data/make_dataset.py
+```
+
+```text
+Customer Generator
+→ Behavior Simulator
+→ Raw Event Save
+→ Preprocessing
+→ Feature Generation
+→ Processed Dataset
+```
+
+## PIPE-002 Storage
+
+```text
+data/raw/
+data/processed/
+```
+
+Parquet 권장, CSV 허용.
+
+## PIPE-003 Leakage-safe Window [PROJECT]
+
+```text
+Observation Window
+→ Feature Cutoff
+→ Prediction Horizon / Label Window
+```
+
+Feature Cutoff 이후 Event는 Feature로 사용할 수 없다.
+
+---
+
+# 12. Cohort & Customer Journey
+
+## ANA-001 Cohort Retention [MUST]
+
+가입월 기준 다음 Retention을 산출한다.
+
+```text
+M1 / M3 / M6 / M12
+```
+
+## ANA-002 Cohort Churn [MUST]
+
+Cohort별 Churn Rate 차이를 분석하고 시각화한다.
+
+## ANA-003 Result Persistence [MUST]
+
+Retention Curve Visualization을 `results/`에 저장한다.
+
+## ANA-004 Last 30-day Churn Sequence [MUST]
+
+이탈 고객의 마지막 30일 Event Sequence에서 공통 패턴 상위 5개를 추출한다.
+
+## ANA-005 Pre-Churn Event Frequency [MUST]
+
+이탈 직전 장바구니 포기, CS 문의 등 주요 Event 빈도를 분석한다.
+
+## ANA-006 Journey Funnel [MUST]
+
+```text
+Signup → First Purchase → Repurchase → Loyal → Churn
+```
+
+각 단계의:
+
+- Conversion Rate
+- Drop-off Rate
+- 평균 체류 기간
+- 주요 이탈 시점
+
+을 계산한다.
+
+---
+
+# 13. Feature Engineering
+
+## FE-001 30+ Feature [MUST]
+
+`docs/feature_dictionary.md`에 30개 이상 Feature를 정의한다.
+
+각 Feature Definition은 최소 다음을 포함한다.
+
+```text
+feature_name
+category
+definition
+calculation
+window
+data_source
+missing_policy
+outlier_policy
+business_meaning
+leakage_risk
+```
+
+## FE-002 RFM [MUST]
+
+```text
+recency
+frequency
+monetary
+```
+
+## FE-003 Behavior Change >= 5 [MUST]
+
+예:
+
+```text
+visit_count_change_2w
+purchase_frequency_change
+purchase_interval_change
+session_duration_change
+cart_conversion_change
+coupon_response_change
+```
+
+## FE-004 Purchase Cycle Anomaly [MUST]
+
+```text
+purchase_cycle_anomaly
+= days_since_last_purchase / average_purchase_interval
+```
+
+Zero Division 처리 필수.
+
+## FE-005 Session Quality >= 3 [MUST]
+
+```text
+avg_session_duration
+page_views_per_session
+search_to_purchase_conversion
+```
+
+## FE-006 Sequence Feature >= 2 [MUST]
+
+```text
+recent_event_sequence_embedding
+behavior_pattern_cluster_id
+```
+
+## FE-007 Temporal Feature [MUST]
+
+```text
+weekday_purchase_ratio
+weekend_purchase_ratio
+morning_activity_ratio
+evening_activity_ratio
+```
+
+## FE-008 Journey Feature [MUST]
+
+```text
+current_journey_stage
+days_in_current_stage
+days_signup_to_first_purchase
+repurchase_count
+```
+
+## FE-009 Missing Value [MUST]
+
+모든 Feature에 명시적 Missing Policy를 적용한다.
+
+## FE-010 Outlier [MUST]
+
+모든 수치 Feature에 Outlier 처리 또는 검증 정책을 적용한다.
+
+---
+
+# 14. Feature Store
+
+## FS-001 Store Type [MUST]
+
+다음 중 하나:
+
+- Redis
+- File-based Feature Store
+
+MVP는 File-based를 우선 권장한다.
+
+## FS-002 Metadata
+
+최소:
+
+```text
+customer_id
+feature_version
+feature_cutoff_time
+generated_at
+```
+
+---
+
+# 15. ML Churn Prediction
+
+## ML-001 Tree Model >= 2 [MUST]
+
+다음 중 최소 2개:
+
+```text
+XGBoost
+LightGBM
+CatBoost
+```
+
+## ML-002 Imbalance Handling [MUST]
+
+최소 하나:
+
+```text
+SMOTE
+class_weight
+Focal Loss
+```
+
+## ML-003 5-Fold Cross Validation [MUST]
+
+5-Fold CV를 수행한다.
+
+## ML-004 Test AUC [MUST]
+
+```text
+AUC-ROC >= 0.78
+```
+
+## ML-005 Hyperparameter Tuning [MUST]
+
+Grid Search 또는 Optuna.
+
+## ML-006 Threshold Analysis [MUST]
+
+0.5 자동 고정 금지.
+
+최소 비교:
+
+```text
+threshold
+precision
+recall
+f1
+target_count
+expected_campaign_cost
+```
+
+## ML-007 SHAP [MUST]
+
+- Global Importance
+- Local Interpretation
+- Top 10 Feature Importance
+
+필수 파일:
+
+```text
+results/shap_summary.png
+```
+
+## ML-008 Model Versioning
+
+예:
+
+```text
+models/churn_xgboost_v1.pkl
+models/churn_lightgbm_v1.pkl
+```
+
+학습 Metadata:
+
+```text
+model_version
+dataset_version
+feature_version
+parameters
+cv_score
+test_score
+created_at
+```
+
+---
+
+# 16. Deep Learning Churn
+
+## DL-001 Architecture [MUST]
+
+PyTorch로 직접 구현:
+
+```text
+LSTM 또는 Transformer
+```
+
+## DL-002 Input [MUST]
+
+Customer Event Sequence를 입력으로 받는다.
+
+## DL-003 Sequence Preprocessing [MUST]
+
+- Event Tokenization/ID Mapping
+- Padding
+- Embedding
+- Sequence Truncation
+
+## DL-004 Early Stopping [MUST]
+
+Validation Metric 기반 Early Stopping 적용.
+
+## DL-005 Same Test Set [MUST]
+
+ML/DL은 동일 Test Customer Set으로 평가한다.
+
+## DL-006 Ensemble [MUST]
+
+ML + DL 결합 성능 향상 여부를 실험한다.
+
+가능한 방식:
+
+- Weighted Probability Average
+- Stacking
+
+## DL-007 Artifacts [MUST]
+
+```text
+models/churn_dl_v*.pt
+results/dl_training_log.*
+docs/model_report.md
+```
+
+`model_report.md`에 ML 대비 비교 및 최종 모델 선택 근거를 기록한다.
+
+---
+
+# 17. Dataset Split Integrity
+
+## SPLIT-001 Customer Separation
+
+동일 고객이 Train/Test에 동시에 포함되지 않아야 한다.
+
+## SPLIT-002 Future Leakage Prevention
+
+Prediction Cutoff 이후 Event 사용 금지.
+
+## SPLIT-003 Common Test Population
+
+ML/DL/Ensemble 비교는 같은 Test Population에서 수행한다.
+
+## SPLIT-004 Temporal Split [PROJECT]
+
+가능하면 Temporal Split 우선. 정확한 Train/Val/Test 비율은 [TBD].
+
+---
+
+# 18. Uplift Modeling
+
+## UP-001 T/C Data [MUST]
+
+Simulator의 Treatment/Control 데이터를 사용한다.
+
+## UP-002 Model >= 2 [MUST]
+
+다음 중 최소 2개:
+
+```text
+T-Learner
+S-Learner
+X-Learner
+Causal Forest
+```
+
+## UP-003 CATE [MUST]
+
+고객별 Uplift Score(CATE)를 산출한다.
+
+## UP-004 Four Quadrants [MUST]
+
+```text
+Persuadables: Uplift > positive threshold + Baseline Churn High
+Sure Things: Uplift ≈ 0 + Baseline Churn Low
+Lost Causes: Uplift ≈ 0 + Baseline Churn High
+Sleeping Dogs: Uplift < 0
+```
+
+Threshold는 Config로 관리한다.
+
+## UP-005 Evaluation [MUST]
+
+Qini Curve 또는 Uplift Curve.
+
+권장 추가:
+
+- AUUC
+- Uplift by Decile
+
+## UP-006 Persuadables Analysis [MUST]
+
+관찰 가능한 Feature 기준으로 Persuadables 특성을 분석한다.
+
+## UP-007 Output [MUST]
+
+```text
+docs/uplift_analysis.md
+results/uplift_scores.csv
+results/uplift_segments.csv
+```
+
+---
+
+# 19. CLV
+
+## CLV-001 Method [MUST]
+
+다음 중 하나:
+
+```text
+BG/NBD + Gamma-Gamma
+또는 Machine Learning-based CLV
+```
+
+## CLV-002 Horizon [MUST]
+
+향후 12개월.
+
+## CLV-003 High-value [MUST]
+
+상위 20% Customer를 High-value로 분류한다.
+
+## CLV-004 Validation [MUST]
+
+Actual vs Predicted 비교.
+
+평가 지표는 구현 방식에 맞게 선택하고 문서화한다.
+
+## CLV-005 Output [MUST]
+
+```text
+results/clv_predictions.csv
+```
+
+필수 Column:
+
+```text
+customer_id
+predicted_clv_12m
+clv_percentile
+high_value_flag
+```
+
+---
+
+# 20. 6+ Customer Segmentation
+
+## SEG-001 Input [MUST]
+
+```text
+churn_probability
+uplift_score
+predicted_clv_12m
+```
+
+## SEG-002 Minimum 6 Segments [MUST]
+
+기본:
+
+1. High-value Persuadables
+2. High-value Sure Things
+3. High-value Lost Causes
+4. Low-value Persuadables
+5. Low-value Lost Causes
+6. New Customers
+
+Sleeping Dogs를 별도 Segment로 유지하는 것을 권장한다.
+
+## SEG-003 Segment Statistics [MUST]
+
+각 Segment별:
+
+```text
+customer_count
+ratio
+average_clv
+average_churn_probability
+average_uplift
+```
+
+## SEG-004 Priority Score [MUST]
+
+과제 기본:
+
+```text
+Priority Score = Uplift Score × CLV
+```
+
+프로젝트 확장:
+
+```text
+Expected Incremental Value
+= Expected Uplift × Expected Customer Value - Expected Treatment Cost
+```
+
+## SEG-005 Output [MUST]
+
+```text
+results/segments_6plus.csv
+```
+
+필수 Column:
+
+```text
+customer_id
+segment
+churn_probability
+uplift_score
+predicted_clv_12m
+priority_score
+```
+
+---
+
+# 21. Retention Strategy
+
+## RET-001 Required Document [MUST]
+
+```text
+docs/retention_strategy.md
+```
+
+## RET-002 Strategy Definition [MUST]
+
+각 Segment별 최소:
+
+```text
+objective
+action
+coupon_or_benefit
+message_strategy
+estimated_unit_cost
+expected_effect
+targeting_rule
+no_action_rule
+```
+
+## RET-003 Default Strategy Mapping
+
+| Segment | Strategy |
+|---|---|
+| HV Persuadable | 적극 Retention Treatment |
+| HV Sure Thing | 할인 최소화 |
+| HV Lost Cause | 비용 통제 + 심층 분석 |
+| LV Persuadable | 저비용 Coupon/Reminder |
+| LV Lost Cause | No Action |
+| New Customer | Onboarding |
+| Sleeping Dog | Marketing Suppression |
+
+---
+
+# 22. Budget Optimization
+
+## OPT-001 Objective [MUST]
+
+```text
+Maximize Σ(Uplift_i × CLV_i × Action_i)
+```
+
+## OPT-002 Constraint [MUST]
+
+```text
+Σ(Cost_i × Action_i) <= Budget
+```
+
+## OPT-003 Algorithm [MUST]
+
+Baseline으로 Greedy 또는 Linear Programming 중 하나.
+
+## OPT-004 CLI [MUST]
+
+```bash
+python src/main.py --mode optimize --budget 50000000
+```
+
+## OPT-005 What-if [MUST]
+
+```text
+50% Budget
+100% Budget
+200% Budget
+```
+
+각 Scenario에 대해:
+
+- Target Count
+- Expected Conversion
+- Expected Saved Customers
+- Expected Revenue
+- Expected ROI
+
+## OPT-006 Persistence
+
+```text
+results/budget_allocation.csv
+results/optimization_summary.json
+results/what_if_analysis.csv
+```
+
+
+---
+
+# 23. A/B Test
+
+## AB-001 Virtual Experiment [MUST]
+
+Simulator Data로 가상 A/B Test를 수행한다.
+
+## AB-002 Power Analysis [MUST]
+
+```text
+alpha = 0.05
+power target >= 0.8
+```
+
+필요 Sample Size를 통계적으로 산출한다.
+
+## AB-003 Statistical Test [MUST]
+
+Treatment vs Control Churn/Retention 차이에 대해:
+
+- Chi-square
+- 또는 Z-test for proportions
+
+## AB-004 Confidence Interval [MUST]
+
+95% CI를 산출한다.
+
+## AB-005 p-value [MUST]
+
+p-value와 `p < 0.05` 여부를 명시한다.
+
+## AB-006 Report [MUST]
+
+```text
+docs/ab_test_report.md
+```
+
+포함:
+
+- Hypothesis
+- Assignment Method
+- Balance Check
+- Sample Size
+- Power Analysis
+- Effect Size
+- Test Method
+- p-value
+- 95% CI
+- Statistical Significance
+- Business Interpretation
+
+---
+
+# 24. Business / ROI
+
+## ROI-001 Revenue
+
+```text
+Revenue = Σ(order_amount)
+```
+
+## ROI-002 Contribution Profit [PROJECT]
+
+```text
+Contribution Profit
+= Revenue
+- COGS
+- Coupon Discount
+- Shipping Subsidy
+- Campaign Cost
+- Message Cost
+```
+
+## ROI-003 Incremental Contribution [PROJECT]
+
+```text
+Incremental Contribution
+= Contribution Profit_AI - Contribution Profit_Rule
+```
+
+## ROI-004 AI Net Incremental Value [PROJECT]
+
+```text
+AI Net Incremental Value
+= Incremental Contribution - AI Cost
+```
+
+## ROI-005 AI ROI [PROJECT]
+
+```text
+AI ROI
+= AI Net Incremental Value / AI Investment Cost
+```
+
+AI 비용 정의는 Freeze 전에 확정한다.
+
+## ROI-006 Interpretation Rule
+
+다음은 성공으로 보지 않는다.
+
+```text
+Revenue 증가 + Profit 감소
+Retention 증가 + Coupon/Marketing Cost 폭증
+```
+
+최종 판단은 Incremental Profit과 AI ROI까지 포함한다.
+
+---
+
+# 25. Strategy Comparison
+
+## STR-001 Strategy Set [PROJECT]
+
+```text
+S0 No Action
+S1 Rule Based
+S2 Churn AI
+S3 Churn + Uplift
+S4 Churn + Uplift + CLV
+S5 Full AI + Budget Optimization
+```
+
+## STR-002 Same Environment [PROJECT]
+
+모든 Strategy는 동일한:
+
+```text
+Service Version
+Customer Population
+Behavior Rule
+Economic Rule
+Random Seed Design
+```
+
+에서 비교한다.
+
+## STR-003 Final Table
+
+| Strategy | Churn | Retention | Repurchase | Revenue | Marketing Cost | Contribution Profit | Incremental Profit | AI ROI |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| No Action | | | | | | | | |
+| Rule Based | | | | | | | | |
+| Churn AI | | | | | | | | |
+| Churn + Uplift | | | | | | | | |
+| + CLV | | | | | | | | |
+| Full AI + Budget | | | | | | | | |
+
+---
+
+# 26. Environment / Baseline Freeze
+
+## FREEZE-001 Environment Gate [PROJECT]
+
+Main Experiment 전에 다음을 Lock한다.
+
+```text
+SERVICE v1
+CUSTOMER PERSONA v1
+HIDDEN TRAIT RULE v1
+BEHAVIOR RULE v1
+ECONOMIC RULE v1
+CHURN DEFINITION v1
+TREATMENT RESPONSE v1
+EVENT SCHEMA v1
+```
+
+## FREEZE-002 No Result-driven Simulator Tuning
+
+AI 결과가 낮다는 이유로 다음을 수정하지 않는다.
+
+- Persona Ratio
+- Churn Propensity
+- Purchase Probability
+- Treatment Effect
+- Marketing Responsiveness
+
+## FREEZE-003 Simulator Defect
+
+Simulator 설계 결함 수정 시:
+
+```text
+Simulator Version Up
+→ Previous Experiment Invalid
+→ Baseline Re-run
+→ All AI Strategies Re-run
+```
+
+## BASE-001 No Intervention
+
+```text
+S0 = No Marketing
+```
+
+## BASE-002 Rule-based [PROJECT][TBD]
+
+예:
+
+```text
+최근 N일 미구매 → Win-back Coupon
+```
+
+## BASE-003 Baseline Lock
+
+AI 결과를 본 뒤 Baseline Rule을 변경하지 않는다.
+
+---
+
+# 27. Final Holdout
+
+## HOLD-001 Separate Seed [PROJECT]
+
+```text
+Development Customer Seed
+Final Holdout Customer Seed
+```
+
+## HOLD-002 No Holdout Tuning
+
+Holdout은 다음에 사용하지 않는다.
+
+- Hyperparameter Tuning
+- Threshold Selection
+- Strategy Selection
+- Budget Policy Tuning
+
+## HOLD-003 Final Evaluation
+
+최종 확정 Strategy를 별도 Holdout Population에서 평가한다.
+
+---
+
+# 28. Dashboard
+
+## DB-001 Framework [MUST]
+
+Streamlit / Dash / Gradio 중 하나. `localhost:8501` 요구를 고려하면 Streamlit을 권장한다.
+
+## DB-002 Port [MUST]
+
+```text
+http://localhost:8501
+```
+
+## DB-003 Churn View [MUST]
+
+- Total Customers
+- Churn Risk Distribution
+- At-risk Count
+- Model AUC
+
+## DB-004 Cohort View [MUST]
+
+- M1/M3/M6/M12 Retention Curve
+
+## DB-005 Uplift View [MUST]
+
+- Four Quadrant Distribution
+- Count/Ratio
+- Uplift Distribution
+
+## DB-006 CLV View [MUST]
+
+- CLV Distribution
+- Top Customers
+- High-value 20%
+
+## DB-007 Segment View [MUST]
+
+- 6+ Segment Distribution
+- Avg CLV
+- Avg Churn
+- Priority Score
+
+## DB-008 Optimization View [MUST]
+
+- Budget Input
+- Allocation Result
+- Expected ROI
+- 50/100/200% Scenario
+
+## DB-009 A/B View [MUST]
+
+- Control/Treatment
+- Lift
+- p-value
+- 95% CI
+- Significance Status
+
+## DB-010 Target List [MUST]
+
+```text
+customer_id
+churn_probability
+uplift_score
+CLV
+segment
+priority_score
+recommended_action
+```
+
+## DB-011 Manual Refresh [MUST]
+
+Data Update는 최소 수동 새로고침을 지원한다.
+
+## DB-012 UI/Logic Separation [SHOULD]
+
+Dashboard `app.py`는 UI 중심으로 유지하고 계산 로직은 `src/` 모듈에서 import한다.
+
+---
+
+# 29. Model Monitoring
+
+## MON-001 Data Drift [MUST]
+
+PSI 또는 KS-test.
+
+## MON-002 Performance over Time [MUST]
+
+```text
+AUC
+Precision
+Recall
+```
+
+시간별 추적.
+
+## MON-003 Alert [MUST]
+
+- Drift Threshold 초과
+- Performance 저하
+
+시 Alert 생성.
+
+## MON-004 Output [MUST]
+
+```text
+results/monitoring_report.json
+```
+
+최소 구조:
+
+```json
+{
+  "generated_at": "...",
+  "drift_method": "PSI",
+  "features": {},
+  "threshold_exceeded": [],
+  "performance_over_time": [],
+  "alerts": []
+}
+```
+
+---
+
+# 30. Required Artifacts
+
+| Artifact | Path | Acceptance |
+|---|---|---|
+| Feature Dictionary | `docs/feature_dictionary.md` | 30+ Feature |
+| Model Report | `docs/model_report.md` | ML/DL/Ensemble 비교 |
+| Retention Strategy | `docs/retention_strategy.md` | 6+ Segment 전략 |
+| CLV Predictions | `results/clv_predictions.csv` | 고객별 CLV + Top 20% |
+| 6+ Segments | `results/segments_6plus.csv` | Priority Score |
+| Monitoring | `results/monitoring_report.json` | PSI/KS + Alert/Threshold |
+| A/B Report | `docs/ab_test_report.md` | Power + p-value + CI |
+| Uplift Report | `docs/uplift_analysis.md` | Qini/Uplift + 4분면 |
+| SHAP Summary | `results/shap_summary.png` | Top 10 Feature |
+
+---
+
+# 31. Repository Structure
+
+```text
+project/
+├── README.md
+├── docker-compose.yml
+├── requirements.txt
+├── config/
+│   ├── simulator_config.yaml
+│   ├── model_config.yaml
+│   ├── experiment_config.yaml
+│   └── economic_config.yaml
+├── src/
+│   ├── main.py
+│   ├── data/
+│   │   ├── simulator.py
+│   │   ├── customer_generator.py
+│   │   ├── behavior_simulator.py
+│   │   ├── treatment_simulator.py
+│   │   └── make_dataset.py
+│   ├── analytics/
+│   │   ├── cohort.py
+│   │   └── journey.py
+│   ├── features/
+│   │   ├── rfm.py
+│   │   ├── behavior_change.py
+│   │   ├── session_quality.py
+│   │   ├── temporal.py
+│   │   ├── sequence.py
+│   │   └── feature_store.py
+│   ├── models/
+│   │   ├── churn_ml.py
+│   │   ├── churn_dl.py
+│   │   ├── ensemble.py
+│   │   ├── evaluate.py
+│   │   └── explain.py
+│   ├── uplift/
+│   │   ├── learners.py
+│   │   ├── evaluate.py
+│   │   └── segmentation.py
+│   ├── clv/
+│   │   └── clv_model.py
+│   ├── segmentation/
+│   │   └── customer_segments.py
+│   ├── optimization/
+│   │   └── budget_optimizer.py
+│   ├── experiments/
+│   │   ├── assignment.py
+│   │   ├── ab_test.py
+│   │   └── statistics.py
+│   ├── monitoring/
+│   │   └── drift.py
+│   └── dashboard/
+│       └── app.py
+├── data/
+│   ├── raw/
+│   └── processed/
+├── models/
+├── results/
+├── docs/
+└── tests/
+```
+
+---
+
+# 32. Code Quality / Documentation
+
+## CQ-001 Modularization [MUST]
+
+기능별 모듈 분리.
+
+## CQ-002 Training / Evaluation Separation [MUST]
+
+모델 학습과 평가 코드 분리.
+
+## CQ-003 Config Separation [MUST]
+
+Path / Threshold / Hyperparameter / Budget / Secret 하드코딩 금지.
+
+## CQ-004 Docstring [MUST]
+
+주요 Function/Class에 Docstring.
+
+## CQ-005 Notebook Isolation [SHOULD]
+
+Notebook은 EDA/간단 실험에 한정하고 최종 Pipeline은 `src/*.py`에 구현.
+
+## CQ-006 Branch Strategy [MUST]
+
+Git Flow 또는 GitHub Flow 사용.
+
+## DOC-001 README [MUST]
+
+최소 포함:
+
+- Project Overview
+- Architecture Diagram
+- Quick Start
+- `docker-compose up`
+- CLI Usage
+- Repository Structure
+- Dataset Generation
+- Model/Uplift/Optimization 실행법
+- Dashboard 접속법
+- Output Paths
+
+## DOC-002 Feature Dictionary [MUST]
+
+피처 계산법 + 비즈니스 의미 + Leakage Risk.
+
+## DOC-003 Model Report [MUST]
+
+ML/DL/Ensemble 비교 및 최종 선택 근거.
+
+## DOC-004 Retention Strategy [MUST]
+
+6+ Segment 전략, 목적함수, 제약조건.
+
+## DOC-005 Uplift Analysis [MUST]
+
+Uplift 방법, CATE, Qini/Uplift, 4분면 해석.
+
+## DOC-006 A/B Report [MUST]
+
+Power, Sample Size, Test, p-value, CI, 해석.
+
+---
+
+# 33. Non-functional Requirements
+
+## NFR-001 Reproducibility
+
+```text
+service_version
+simulator_version
+customer_seed
+random_seed
+dataset_version
+feature_version
+model_version
+strategy_version
+experiment_version
+```
+
+기록.
+
+## NFR-002 Leakage Prevention
+
+Hidden Trait 및 Future Event가 AI Feature에 포함되면 안 된다.
+
+## NFR-003 Experiment Integrity
+
+Control/Treatment 간 다음은 동일해야 한다.
+
+- Customer Behavior Rule
+- Service Rule
+- Economic Rule
+
+차이는 Treatment Policy뿐이어야 한다.
+
+## NFR-004 Maintainability
+
+새 Feature/Model/Treatment 추가 시 기존 코드 수정 범위를 최소화한다.
+
+## NFR-005 Logging
+
+주요 단계는 식별 가능한 로그를 남긴다.
+
+```text
+[Simulator]
+[Feature]
+[Model]
+[Uplift]
+[CLV]
+[Optimization]
+[A/B]
+[Monitoring]
+```
+
+## NFR-006 Error Handling
+
+입력/결과 파일 부재 시 원인과 해결 방법을 명확히 출력한다.
+
+---
+
+# 34. CLI Contract
+
+## CLI-TRAIN
+
+```bash
+python src/main.py --mode train
+```
+
+순서:
+
+1. Processed Dataset load
+2. 30+ Feature load
+3. Tree Model 2+ train/tune
+4. 5-Fold CV
+5. DL train
+6. Ensemble experiment
+7. Same Test Set evaluation
+8. Threshold analysis
+9. SHAP
+10. Model/artifact save
+11. Report update
+
+AUC < 0.78인 경우 결과를 숨기지 않고 Requirement Failure로 명시한다.
+
+## CLI-UPLIFT
+
+```bash
+python src/main.py --mode uplift
+```
+
+1. T/C data load
+2. Uplift Model 2+
+3. CATE
+4. Qini/Uplift Evaluation
+5. Four Quadrants
+6. CSV/Report save
+
+## CLI-OPTIMIZE
+
+```bash
+python src/main.py --mode optimize --budget 50000000
+```
+
+1. Segment/Uplift/CLV/Cost load
+2. Optimization
+3. Constraint validation
+4. 50/100/200% What-if
+5. Expected ROI
+6. Result save
+
+---
+
+# 35. Acceptance Test Matrix
+
+## AT-SIM-01 Main Simulation
+
+```text
+customer_count >= 20,000
+simulation_period >= 12 months
+treatment_count >= 10,000
+control_count >= 10,000
+15% <= churn_rate <= 25%
+event_type_count >= 8
+persona_count >= 6
+```
+
+## AT-SIM-02 Reproducibility
+
+동일 Seed/Config 2회 실행 시 핵심 결과가 재현된다.
+
+## AT-ANA-01
+
+M1/M3/M6/M12 Cohort Retention 모두 존재.
+
+## AT-ANA-02
+
+Churn Customer Last-30-day Top 5 Pattern 존재.
+
+## AT-FE-01
+
+Feature Dictionary >=30.
+
+## AT-FE-02
+
+RFM / Change>=5 / Purchase Anomaly / Session>=3 / Sequence>=2 / Temporal / Journey 모두 존재.
+
+## AT-ML-01
+
+Tree Model >=2, 5-Fold CV, Test AUC >=0.78.
+
+## AT-ML-02
+
+`results/shap_summary.png` 존재.
+
+## AT-DL-01
+
+PyTorch LSTM/Transformer Model과 Training Log 존재.
+
+## AT-DL-02
+
+ML/DL/Ensemble 동일 Test Set 비교.
+
+## AT-UP-01
+
+Uplift Model >=2 + Customer CATE + 4 Quadrants.
+
+## AT-CLV-01
+
+12M CLV + Top20% Flag + Validation.
+
+## AT-SEG-01
+
+6+ Segment + Priority Score.
+
+## AT-OPT-01
+
+Budget Constraint 초과 없음.
+
+## AT-OPT-02
+
+50/100/200% Scenario 존재.
+
+## AT-AB-01
+
+Power Analysis, p-value, 95% CI 존재.
+
+## AT-DB-01
+
+`localhost:8501`에서 필수 Section 조회 가능.
+
+## AT-MON-01
+
+`monitoring_report.json`에 PSI/KS와 threshold exceed 기록 존재.
+
+## AT-DOCKER-01
+
+Fresh Clone에서 `docker-compose up` 성공.
+
+---
+
+# 36. Assignment Traceability Matrix
+
+| 과제 요구사항 | SRS ID |
+|---|---|
+| 6+ Persona | SIM-001 |
+| 20K+ / 12M+ | SIM-003 |
+| Small 5K / 6M | SIM-003 |
+| T/C 10K+ each | SIM-004 |
+| Churn 15~25% | SIM-005 |
+| 8+ Event | SIM-006 |
+| Behavior Change | SIM-007 |
+| Positive/Neutral/Negative | SIM-008 |
+| Configurable Churn | SIM-009 |
+| M1/M3/M6/M12 Cohort | ANA-001 |
+| Last 30d Top5 | ANA-004 |
+| Journey Funnel | ANA-006 |
+| 30+ Feature | FE-001 |
+| RFM | FE-002 |
+| Change >=5 | FE-003 |
+| Purchase Anomaly | FE-004 |
+| Session >=3 | FE-005 |
+| Sequence >=2 | FE-006 |
+| Temporal | FE-007 |
+| Journey | FE-008 |
+| Missing/Outlier | FE-009~010 |
+| Feature Store | FS-001 |
+| Tree Model >=2 | ML-001 |
+| Imbalance | ML-002 |
+| 5-Fold CV | ML-003 |
+| AUC >=0.78 | ML-004 |
+| Tuning | ML-005 |
+| Threshold | ML-006 |
+| SHAP | ML-007 |
+| PyTorch LSTM/Transformer | DL-001 |
+| Padding/Embedding | DL-003 |
+| Early Stopping | DL-004 |
+| Same Test | DL-005 |
+| Ensemble | DL-006 |
+| Uplift >=2 | UP-002 |
+| CATE | UP-003 |
+| 4 Quadrants | UP-004 |
+| Qini/Uplift | UP-005 |
+| Persuadables Analysis | UP-006 |
+| 12M CLV | CLV-002 |
+| Top20% | CLV-003 |
+| CLV Validation | CLV-004 |
+| 6+ Segments | SEG-002 |
+| Priority Score | SEG-004 |
+| Retention Strategy | RET-001~003 |
+| Objective Function | OPT-001 |
+| Budget Constraint | OPT-002 |
+| Greedy/LP | OPT-003 |
+| 50/100/200 | OPT-005 |
+| Power Analysis | AB-002 |
+| Chi-square/Z-test | AB-003 |
+| 95% CI | AB-004 |
+| p-value | AB-005 |
+| Dashboard | DB-001~011 |
+| PSI/KS | MON-001 |
+| Performance Tracking | MON-002 |
+| Alert | MON-003 |
+| Monitoring JSON | MON-004 |
+| Docker Compose | SYS-001 |
+| CPU | SYS-002 |
+
+---
+
+# 37. Submission Requirements
+
+## SUB-001 Public Repository [MUST]
+
+제출 시 Public 상태.
+
+## SUB-002 Main Branch [MUST]
+
+최종 코드는 `main`에 존재.
+
+## SUB-003 Submission Unit [MUST]
+
+GitHub Repository URL만 제출.
+
+## SUB-004 Bootstrap [MUST]
+
+```bash
+docker-compose up
+```
+
+---
+
+# 38. Bonus Scope [OPTIONAL]
+
+필수 완료 이후만 진행한다.
+
+1. Kafka / Redis Streams 기반 Real-time Churn
+2. Cox PH / Survival Random Forest
+3. Personalized Recommendation
+4. MLflow Experiment Tracking / Registry / Serving
+
+---
+
+# 39. Open Decisions Before Freeze
+
+## Commerce
+
+- [TBD] Brand Name
+- [TBD] Product Price Distribution
+- [TBD] Category Ratio
+- [TBD] AOV Distribution
+- [TBD] Unit Cost Ratio
+- [TBD] Shipping Fee
+- [TBD] Coupon Conditions
+
+## Customer
+
+- [TBD] Persona Ratio
+- [TBD] Purchase Cycle Distribution
+- [TBD] Visit Frequency Distribution
+- [TBD] AOV by Persona
+
+## Churn
+
+- [TBD] no-purchase threshold
+- [TBD] no-login threshold
+- [TBD] Observation Window
+- [TBD] Prediction Horizon
+
+## Treatment
+
+- [TBD] Main Binary Uplift Treatment
+- [TBD] Coupon Amount
+- [TBD] Exposure Frequency
+- [TBD] Marketing Fatigue Threshold
+
+## ML/DL
+
+- [TBD] Tree Models 2종
+- [TBD] Imbalance Method
+- [TBD] Tuning Method
+- [TBD] Train/Val/Test
+- [TBD] DL Architecture
+- [TBD] Ensemble Method
+
+## Uplift
+
+- [TBD] Uplift Methods 2종
+- [TBD] Uplift Threshold
+
+## CLV
+
+- [TBD] BG/NBD+Gamma-Gamma vs ML
+- [TBD] Validation Design
+
+## Optimization
+
+- [TBD] Greedy vs LP
+- [TBD] Base Budget
+- [TBD] Action Cost
+
+## AI ROI
+
+- [TBD] AI Development Cost
+- [TBD] Operating Cost
+- [TBD] Monitoring Cost
+- [TBD] Amortization Period
+
+## Infrastructure
+
+- [TBD] Streamlit/Dash/Gradio
+- [TBD] File Feature Store/Redis
+
+---
+
+# 40. Gate Criteria
+
+## GATE 0 — Assignment Requirement Freeze
+
+과제 PDF 요구사항 Lock.
+
+## GATE 1 — Environment Freeze
+
+다음 확정:
+
+```text
+Commerce
+Persona
+Hidden Trait
+Behavior Rule
+Treatment Rule
+Churn Rule
+Economic Rule
+Event Schema
+Customer Seed
+```
+
+Output:
+
+```text
+EXPERIMENT_ENVIRONMENT_v1
+```
+
+## GATE 2 — Baseline Freeze
+
+```text
+S0 No Action
+S1 Rule Based
+```
+
+결과 저장 후 Baseline Rule Lock.
+
+## GATE 3 — AI Development Loop
+
+변경 가능:
+
+- Feature
+- Model
+- Hyperparameter
+- Threshold
+- Uplift
+- CLV
+- Priority
+- Treatment Policy
+- Budget Policy
+
+Environment 변경 금지.
+
+## GATE 4 — Final Holdout
+
+Development에서 확정된 최종 Strategy만 별도 Seed에서 평가한다.
+
+---
+
+# 41. Definition of Done
+
+## Simulator
+
+- [ ] 6+ Persona
+- [ ] 20,000+ Customers
+- [ ] 12+ Months
+- [ ] Small Mode
+- [ ] 8+ Event
+- [ ] Treatment 10,000+
+- [ ] Control 10,000+
+- [ ] Churn 15~25%
+- [ ] Behavior Change
+- [ ] Positive/Neutral/Negative Treatment Response
+- [ ] Configurable Churn
+- [ ] Seed Reproduction
+
+## Analytics / Feature
+
+- [ ] M1/M3/M6/M12 Cohort
+- [ ] Last 30d Top5 Pattern
+- [ ] Journey Funnel
+- [ ] 30+ Feature
+- [ ] RFM
+- [ ] 5+ Change
+- [ ] Purchase Anomaly
+- [ ] 3+ Session Quality
+- [ ] 2+ Sequence
+- [ ] Temporal
+- [ ] Journey
+- [ ] Missing/Outlier
+- [ ] Feature Store
+
+## ML/DL
+
+- [ ] 2+ Tree Model
+- [ ] Imbalance Handling
+- [ ] 5-Fold CV
+- [ ] AUC >=0.78
+- [ ] Tuning
+- [ ] Threshold Analysis
+- [ ] SHAP Global/Local
+- [ ] PyTorch LSTM/Transformer
+- [ ] Padding/Embedding
+- [ ] Early Stopping
+- [ ] Same Test Set
+- [ ] Ensemble
+
+## Uplift / CLV / Segment
+
+- [ ] 2+ Uplift
+- [ ] CATE
+- [ ] 4 Quadrants
+- [ ] Qini/Uplift
+- [ ] Persuadables Analysis
+- [ ] 12M CLV
+- [ ] Top 20%
+- [ ] Validation
+- [ ] 6+ Segment
+- [ ] Priority Score
+
+## Strategy / Experiment
+
+- [ ] Retention Strategy Document
+- [ ] Objective Function
+- [ ] Budget Constraint
+- [ ] Greedy/LP
+- [ ] 50/100/200% What-if
+- [ ] Power Analysis
+- [ ] Power >=0.8 Target
+- [ ] Chi-square/Z-test
+- [ ] p-value
+- [ ] 95% CI
+
+## Dashboard / Monitoring / Infrastructure
+
+- [ ] Churn View
+- [ ] Cohort View
+- [ ] Uplift View
+- [ ] CLV View
+- [ ] 6+ Segment
+- [ ] Priority List
+- [ ] Budget/ROI
+- [ ] A/B View
+- [ ] Manual Refresh
+- [ ] PSI/KS
+- [ ] Performance Tracking
+- [ ] Alert
+- [ ] Monitoring JSON
+- [ ] Docker Compose
+- [ ] CPU
+- [ ] Public GitHub
+- [ ] main Branch
+- [ ] Config Separation
+- [ ] Module Separation
+- [ ] Docstring
+- [ ] README Architecture
+
+## Experiment Integrity
+
+- [ ] Hidden Trait Leakage 없음
+- [ ] Future Leakage 없음
+- [ ] Environment Freeze
+- [ ] Baseline Freeze
+- [ ] Final Holdout
+
+---
+
+# 42. 최종 구현 원칙
+
+본 시스템이 증명해야 하는 최종 흐름은 다음과 같다.
+
+```text
+Behavior Data
+→ Churn Prediction
+→ Uplift
+→ CLV
+→ Priority
+→ Budget Allocation
+→ Controlled Experiment
+→ Incremental Profit
+→ AI ROI
+```
+
+핵심 메시지:
+
+> 높은 이탈 확률을 예측하는 것만으로는 충분하지 않다. 실제로 Marketing Intervention에 의해 행동이 바뀔 고객을 식별하고, 고객의 미래가치와 개입 비용까지 함께 고려해야 제한된 예산으로 더 높은 Retention과 경제적 가치를 만들 수 있다.
+
+실험 원칙:
+
+> 고객을 좋은 결과가 나오도록 수정하지 않는다. 고정된 고객에게 AI 시스템이 더 잘 대응하도록 개선한다.
+
