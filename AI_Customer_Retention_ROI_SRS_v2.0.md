@@ -1,8 +1,9 @@
 # Software Requirements Specification (SRS)
 ## AI 기반 고객 이탈 예측 및 리텐션 ROI 최적화 시스템
 
-**Document Version:** v2.0  
+**Document Version:** v2.1  
 **Status:** Implementation Baseline / Assignment-aligned  
+**Revision:** v2.1 (2026-09-10) — 측정 계층 우선 구축 순서(§4.1 M, §5), 기간·규모 파라미터화(SIM-003), 시간 제어·Backend-only(SIM-012/013), FREEZE-001 KPI 추가  
 **Based on:** `AI_ROI_과제내용.pdf`, `AI_Retention_ROI_PRD_v2.md`  
 **Source Priority:** Assignment Original PDF > Latest PRD > Implementation Decisions  
 **Target Runtime:** Python 3.10+, PyTorch 2.0+, Docker / Docker Compose, CPU  
@@ -20,15 +21,19 @@
 ```text
 Virtual Grocery Commerce Context
         ↓
+Measurement Layer (Event Schema / KPI / Economic Rule / Event Sink)
+        ↓
 Customer Persona / Behavior Definition
         ↓
 Environment Freeze
         ↓
-Customer Behavior Simulator
+Customer Behavior Simulator (Backend-only → Event Sink, Time Control)
         ↓
 Raw Event Log
         ↓
 Cohort / Journey / Feature Engineering
+        ↓
+Rule-based Baseline (Baseline Freeze)
         ↓
 ML + DL Churn Prediction
         ↓
@@ -180,6 +185,15 @@ http://localhost:8501
 
 Commerce는 Production 시스템이 아니라 Simulator와 실험을 해석 가능하게 하는 통제된 Context이다.
 
+### M. Measurement Layer [PROJECT]
+
+- Event Schema / 식별자 규칙 (DATA-003)
+- KPI · 지표 정의 (§24 ROI, §25 Strategy Comparison)
+- Economic Rule (CFG-004)
+- Event Sink — 실제 서비스 UI와 Simulator가 **동일 스키마로 기록하는 단일 저장소**
+
+구축 순서는 **A → M → B → C** 다 (PRD v2.1 §10). Measurement Layer가 Simulator보다 먼저 확정되어야 Simulator가 측정되는 행동만 구현하고 측정에 필요한 신호를 빠뜨리지 않는다. Simulator는 UI를 거치지 않고 Sink에 직접 기록한다.
+
 ### B. Customer Behavior Simulator & Tester
 
 - 6+ Persona
@@ -231,6 +245,11 @@ Commerce는 Production 시스템이 아니라 Simulator와 실험을 해석 가�
 └──────────────────┬───────────────────┘
                    ↓
 ┌──────────────────────────────────────┐
+│ Measurement Layer                   │
+│ Event Schema / KPI / Econ / Sink    │ ← 서비스 UI도 동일 스키마로 기록
+└──────────────────┬───────────────────┘
+                   ↓
+┌──────────────────────────────────────┐
 │ Customer Definition                 │
 │ Persona / Hidden Trait / Cycle      │
 └──────────────────┬───────────────────┘
@@ -238,10 +257,11 @@ Commerce는 Production 시스템이 아니라 Simulator와 실험을 해석 가�
            ENVIRONMENT FREEZE
                    ↓
 ┌──────────────────────────────────────┐
-│ Customer Simulator                  │
-│ 20K+ / 12M+ / Daily Tick / T-C     │
+│ Customer Simulator (Backend-only)   │
+│ advance(N days) / Snapshot / T-C    │
+│ 20K+ × 12M+ = 제출 런 하한          │
 └──────────────────┬───────────────────┘
-                   ↓ Raw Events
+                   ↓ Raw Events → Sink
 ┌──────────────────────────────────────┐
 │ Analytics & Feature Pipeline        │
 │ Cohort / Journey / RFM / Sequence   │
@@ -329,8 +349,9 @@ python src/main.py --mode full
 ```yaml
 simulation:
   mode: main
+  profile: reference          # smoke / short / reference / long / rolling
   num_customers: 20000
-  simulation_days: 365
+  simulation_days: 365        # profile에서 유도, 직접 지정 시 override
   tick: daily
   random_seed: 42
 
@@ -521,6 +542,8 @@ customers = 5,000
 simulation period = 6 months
 ```
 
+**[PROJECT]** 위 값은 제출 런의 하한이다. 기간·고객 수는 실행 프로파일(`simulation.profile`)로 관리하며 임의 기간(1개월~수 년)을 지원해야 한다. 구간 관계 제약(warmup ≥ 최장 Feature Window, label window 고정, CLV horizon만큼 런 진행)은 PRD §24 [PROJECT-DECISION]을 따른다.
+
 ## SIM-004 Treatment / Control [MUST]
 
 ```text
@@ -636,6 +659,28 @@ Balance Check 최소 항목:
 ## SIM-011 Reproducibility
 
 동일 `simulator_version + customer_seed + random_seed + config_version`이면 결과를 재현할 수 있어야 한다.
+
+## SIM-012 Time Control [PROJECT]
+
+Simulator는 상태를 가진 엔진으로 다음 인터페이스를 제공한다.
+
+```text
+init(seed, num_customers, profile)
+advance(n_days)
+snapshot() / restore(snapshot_id)
+apply_treatment(assignments)
+```
+
+- `advance(a)` 후 `advance(b)`의 결과는 `advance(a+b)`와 이벤트 단위로 동일해야 한다 (분할 불변성).
+- 의사결정 계층은 `apply_treatment → advance(label_window_days) → 평가`를 반복할 수 있어야 한다.
+- `snapshot/restore`로 동일 시점에서 전략별로 분기해 비교할 수 있어야 한다 (STR-002 동일 환경).
+
+## SIM-013 Backend-only Execution [PROJECT]
+
+- Simulator는 서비스 UI를 거치지 않고 Measurement Layer의 Event Sink에 직접 기록한다.
+- 기록 스키마는 실제 서비스 UI가 기록하는 것과 동일하다 (DATA-003).
+- 성능 목표: 20,000명 × 30일 생성 ≤ 수 분 (CPU 단일 노드).
+- 측정되지 않는 행동은 구현하지 않되, 예측 신호와 무관한 잡음 행동은 유지한다 (PRD §10 주의).
 
 
 ---
@@ -786,6 +831,8 @@ Customer Generator
 → Feature Generation
 → Processed Dataset
 ```
+
+`make_dataset.py`는 SIM-012 엔진을 `init → advance(required_run_days)`로 호출하는 래퍼다. 오케스트레이션(기간별 반복)은 엔진을 직접 호출한다.
 
 ## PIPE-002 Storage
 
@@ -1542,6 +1589,7 @@ ECONOMIC RULE v1
 CHURN DEFINITION v1
 TREATMENT RESPONSE v1
 EVENT SCHEMA v1
+KPI DEFINITION v1
 ```
 
 ## FREEZE-002 No Result-driven Simulator Tuning
