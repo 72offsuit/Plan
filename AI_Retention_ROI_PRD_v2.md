@@ -1,7 +1,7 @@
 # Product Requirements Document
 ## AI 기반 고객 이탈 예측 및 리텐션 ROI 최적화 시스템
 
-**Document Version:** v2.0  
+**Document Version:** v2.1  
 **Status:** Integrated PRD / Implementation Baseline  
 **Project Domain:** E-Commerce / CRM / Customer Retention / AI Decision Optimization  
 **Reference Service:** 반복구매형 온라인 장보기 커머스  
@@ -18,6 +18,17 @@
 - **[PROJECT-DECISION]** 이번 프로젝트에서 추가로 확정한 제품/실험 설계
 - **[OPTIONAL]** 과제 보너스 또는 시간 여유 시 확장 기능
 - **[TBD]** 구현 전에 확정해야 하지만 현재 임의 확정하지 않는 값
+
+---
+
+## Revision
+
+- **v2.1 (2026-09-10)** [PROJECT-DECISION]
+  - 구축 순서를 `서비스 → 측정 계층 → 시뮬레이터 → Rule-based → AI`로 확정 (§10, §86, §87)
+  - 시뮬레이션 기간·고객 수를 고정값이 아닌 실행 파라미터로 정의 (§24)
+  - 시뮬레이터 시간 제어 API와 Backend-only 실행 원칙 추가 (§25)
+  - GATE 1 Freeze 항목에 `EVENT SCHEMA v1`, `KPI DEFINITION v1` 추가 (§22)
+- **v2.0** Integrated PRD / Implementation Baseline
 
 ---
 
@@ -369,7 +380,36 @@ Assignment Requirement
 
 # 10. Overall System Architecture
 
-기존 3대 시스템 구조를 유지한다.
+3대 산출물(①②③) 구조는 유지한다. 단 **구축 순서**는 v2.1에서 다음과 같이 확정한다.
+
+## [PROJECT-DECISION] 구축 순서
+
+```text
+① Virtual Grocery Commerce
+        ↓
+③-A Measurement Layer           ← 시뮬레이터보다 먼저 확정
+        ↓
+② Customer Simulator & Tester   ← 측정 계층에 직접 기록 (UI 우회)
+        ↓
+③-B Decision Layer              ← Rule-based Baseline → AI
+        ↓
+② Simulator advance() → Re-test → Measure → Improve  (기간별 반복)
+```
+
+③ AI Decision & ROI System을 두 계층으로 나눈다.
+
+- **③-A Measurement Layer (측정 계층)** — Event Schema, 식별자 규칙, KPI·지표 정의, Economic Rule, Event Sink(저장소). GA에 해당하는 계층이다. **실제 서비스 UI와 시뮬레이터가 동일한 스키마로 이 계층에 기록한다.**
+- **③-B Decision Layer (의사결정 계층)** — Feature, Rule-based Baseline, Churn/Uplift/CLV, Segmentation, Optimization, A/B, Dashboard.
+
+측정 계층을 시뮬레이터보다 먼저 확정하는 이유:
+
+1. 무엇을 측정하고 어떤 통계를 잡을지가 먼저 정해져야, 시뮬레이터가 **측정되지 않는 행동을 구현하느라 낭비하지 않고, 측정에 필요한 신호를 빠뜨리지 않는다.**
+2. 측정 계층이 서비스와 시뮬레이터 사이의 **계약**이 되므로, AI_ROI가 실제 서비스와 동일한 구조·환경으로 인식된다.
+3. 시뮬레이터가 UI를 타지 않고 Backend에서 측정 계층에 직접 기록하므로, 20,000명 × 1개월치 데이터를 실시간이 아니라 **수 초~수 분 안에** 생성해 AI ROI 결과를 빠르게 확인할 수 있다.
+
+### 주의 — 측정 계층은 "무엇을 기록할지"를 정한다. "고객이 무엇을 하지 않을지"까지 정하지 않는다.
+
+시뮬레이터를 측정 항목에 맞춰 설계하더라도 **예측에 기여하지 않는 행동(잡음)은 유지**해야 한다. 측정 항목과 예측 신호가 1:1로 맞물리면 Churn 문제가 비현실적으로 쉬워진다 (§80 Risk 2). "쓸데없는 행동을 하지 않게"는 **측정되지 않는 행동을 구현하지 않는다**는 뜻이지, 고객을 예측 가능하게 만든다는 뜻이 아니다.
 
 ```text
 ┌────────────────────────────────────┐
@@ -378,29 +418,35 @@ Assignment Requirement
 │ Product / Price / Funnel          │
 │ Search / Cart / Purchase          │
 │ Coupon / Free Shipping            │
-│ Event Definition                  │
 └────────────────┬───────────────────┘
-                 │
+                 ↓
+┌────────────────────────────────────┐
+│ ③-A Measurement Layer             │
+│                                    │
+│ Event Schema / ID Rule            │
+│ KPI Definition / Economic Rule    │
+│ Event Sink                        │  ← 실제 서비스 UI도 동일 스키마로 기록
+└────────────────┬───────────────────┘
                  ↓
 ┌────────────────────────────────────┐
 │ Customer Persona & Behavior       │
 │ Hidden Trait / Purchase Cycle     │
 └────────────────┬───────────────────┘
                  │
-      SERVICE & CUSTOMER FREEZE
+   SERVICE & MEASUREMENT & CUSTOMER FREEZE (GATE 1)
                  │
                  ↓
 ┌────────────────────────────────────┐
 │ ② Customer Simulator & Tester    │
 │                                    │
 │ Customer Generator                │
-│ Time Simulator                    │
+│ Time Control (advance N days)     │
 │ Marketing Response                │
 │ Treatment / Control               │
 │ Experiment Execution              │
 └────────────────┬───────────────────┘
                  │
-               Events
+     Events → ③-A Sink (Backend 직접 기록)
                  ↓
 ┌────────────────────────────────────┐
 │ Feature / Dataset Pipeline        │
@@ -408,8 +454,9 @@ Assignment Requirement
 └────────────────┬───────────────────┘
                  ↓
 ┌────────────────────────────────────┐
-│ ③ AI Decision & ROI Dashboard    │
+│ ③-B Decision Layer               │
 │                                    │
+│ Rule-based Baseline (GATE 2)      │
 │ Churn ML/DL                       │
 │ Uplift                            │
 │ CLV                               │
@@ -420,9 +467,9 @@ Assignment Requirement
                  │
            New AI Strategy
                  ↓
-       ② Simulator Re-test
+       ② Simulator advance() → Re-test
                  ↓
-       Measure → Improve
+       Measure → Improve (기간별 반복)
 ```
 
 ---
@@ -433,7 +480,8 @@ Assignment Requirement
 |---|---|
 | ① Virtual Grocery Commerce | Simulator Context / Event Definition |
 | ② Customer Simulator & Tester | Customer Behavior Data / T-C / A-B Test |
-| ③ AI Decision & ROI Dashboard | Churn / Uplift / Optimize / Dashboard |
+| ③-A Measurement Layer | Event Definition / KPI / Economic Rule (시뮬레이터보다 먼저) |
+| ③-B Decision Layer | Rule-based / Churn / Uplift / Optimize / Dashboard |
 
 과제 제출 관점의 핵심 실행 기능은 다음 네 가지다.
 
@@ -826,6 +874,8 @@ BEHAVIOR RULE v1         LOCK
 ECONOMIC RULE v1         LOCK
 CHURN DEFINITION v1      LOCK
 TREATMENT RESPONSE v1    LOCK
+EVENT SCHEMA v1          LOCK
+KPI DEFINITION v1        LOCK
 ```
 
 이후 결과가 좋지 않다는 이유로 다음을 수정하지 않는다.
@@ -880,6 +930,21 @@ Generated Churn Rate:
 15% <= Churn Rate <= 25%
 ```
 
+## [PROJECT-DECISION] 기간과 규모는 실행 파라미터다
+
+위 MUST 값은 **과제 제출 런의 하한**이다. 시뮬레이터는 임의 기간을 진행할 수 있어야 하며(1개월, 6개월, 12개월, 2~3년), 기간과 고객 수는 `config/simulator_config.yaml`의 실행 프로파일로 관리한다.
+
+고정하는 것은 값이 아니라 **구간 사이의 관계**다.
+
+```text
+warmup_days        ≥ 가장 긴 Feature Window (180일)
+label_window_days  = 42   (프로파일 간 고정 — 바뀌면 런끼리 비교 불가)
+clv_horizon_days   : 검증하려면 런이 T0 이후 그만큼 진행되어야 함
+required_run_days  = warmup_days + max(label_window_days, clv_horizon_days) + buffer
+```
+
+같은 `customer_seed`로 더 긴 기간을 돌리면 **같은 고객이 더 오래 산 것**이므로, 짧은 런에서 얻은 결론을 긴 런에서 재확인하는 방식이 성립한다. 프로파일 상세는 AI_ROI `docs/data_spec` §2를 따른다.
+
 ---
 
 # 25. Time Simulation
@@ -909,6 +974,24 @@ Customer마다 다음을 결정한다.
         ↓
 언제 다시 구매할까?
 ```
+
+## [PROJECT-DECISION] 시간 제어와 실행 방식
+
+시뮬레이터는 일괄 생성기가 아니라 **상태를 가진 엔진**이다. 의사결정 계층이 캠페인 사이사이에 시간을 진행시킬 수 있어야 기간별 지표 개선 루프가 성립한다.
+
+```text
+init(seed, num_customers, profile)
+advance(n_days)                 # n일 진행, 이벤트를 측정 계층에 기록
+snapshot() / restore(id)        # 상태 저장·복원 (전략 비교 시 동일 시점에서 분기)
+apply_treatment(assignments)    # 캠페인 집행
+```
+
+원칙:
+
+- **Backend-only** — 서비스 UI를 타지 않고 측정 계층(Event Sink)에 직접 기록한다. 20,000명 × 1개월치는 실시간이 아니라 수 초~수 분 안에 생성된다.
+- **분할 불변성** — `advance(30)` 두 번과 `advance(60)` 한 번은 동일한 이벤트를 생성한다. 이 조건이 깨지면 오케스트레이션 결과를 재현할 수 없다.
+- **작은 범위의 무작위성** — 난수는 `customer_seed` 기반 스트림으로 고정하고, 잡음 행동은 유지한다 (§10 주의 참조).
+- 기존 `python src/data/make_dataset.py`(SRS PIPE-001)는 이 엔진을 `init → advance(required_run_days)`로 한 번 호출하는 래퍼다.
 
 ---
 
@@ -2852,10 +2935,18 @@ PHASE 1
 Virtual Grocery Service Design
         ↓
 Product / Price / Funnel
-Marketing / Cost / Event
+Marketing / Cost
         ↓
 
 PHASE 2
+Measurement Layer (③-A)
+        ↓
+Event Schema / ID Rule
+KPI Definition / Economic Rule
+Event Sink
+        ↓
+
+PHASE 3
 Customer Persona Design
         ↓
 Hidden Trait
@@ -2864,30 +2955,37 @@ Marketing Response
         ↓
 
 GATE 1
-SERVICE + CUSTOMER + BEHAVIOR FREEZE
-        ↓
-
-PHASE 3
-Simulator
-20,000+ × 12+ Months
-        ↓
-T / C Randomization
-        ↓
-Raw Event Data
+SERVICE + MEASUREMENT + CUSTOMER + BEHAVIOR FREEZE
         ↓
 
 PHASE 4
-Cohort / Journey / EDA
+Simulator (Backend-only · Time Control)
+20,000+ × 12+ Months (제출 런)
+        ↓
+T / C Randomization
+        ↓
+Raw Event → Measurement Sink
         ↓
 
 PHASE 5
+Cohort / Journey / EDA
+        ↓
+
+PHASE 6
 Feature Engineering
 30+ Features
         ↓
 Feature Store
         ↓
 
-PHASE 6
+PHASE 7
+Rule-based Baseline
+        ↓
+GATE 2
+BASELINE FREEZE
+        ↓
+
+PHASE 8
 ML Churn
         ↓
 DL Churn
@@ -2895,13 +2993,13 @@ DL Churn
 ML/DL/Ensemble Comparison
         ↓
 
-PHASE 7
+PHASE 9
 Uplift Modeling
         ↓
 4 Quadrant
         ↓
 
-PHASE 8
+PHASE 10
 CLV
         ↓
 6+ Segmentation
@@ -2909,19 +3007,19 @@ CLV
 Priority Score
         ↓
 
-PHASE 9
+PHASE 11
 Retention Strategy
         ↓
 Budget Optimization
         ↓
 
-PHASE 10
+PHASE 12
 A/B Test
         ↓
 Statistical Evaluation
         ↓
 
-PHASE 11
+PHASE 13
 Business Evaluation
 Retention / Profit / ROI
         ↓
@@ -2930,7 +3028,8 @@ GATE 3
 AI Strategy Improvement Only
         ↓
 
-Re-Test
+Simulator advance() → Re-Test
+(기간별 반복: 1M / 6M / 12M / …)
         ↓
 
 GATE 4
@@ -2945,9 +3044,13 @@ Rule-based vs Full AI
 
 # 87. System Dependencies
 
-### Commerce → Simulator
+### Commerce → Measurement Layer
 
-Product Price, Funnel, Coupon, Shipping Rule이 먼저 존재해야 Simulator 행동을 정의할 수 있다.
+Product Price, Funnel, Coupon, Shipping Rule이 먼저 존재해야 무엇을 이벤트로 기록하고 어떤 KPI를 잡을지 정의할 수 있다.
+
+### Measurement Layer → Simulator
+
+Event Schema와 KPI 정의가 먼저 확정되어야 Simulator가 **측정되는 행동만** 구현하고 측정에 필요한 신호를 빠뜨리지 않는다. 실제 서비스 UI와 Simulator는 같은 Sink에 같은 스키마로 기록한다.
 
 ### Simulator → Cohort / Feature
 
