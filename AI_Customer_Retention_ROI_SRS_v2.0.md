@@ -1,9 +1,9 @@
 # Software Requirements Specification (SRS)
 ## AI 기반 고객 이탈 예측 및 리텐션 ROI 최적화 시스템
 
-**Document Version:** v2.1  
+**Document Version:** v2.2  
 **Status:** Implementation Baseline / Assignment-aligned  
-**Revision:** v2.1 (2026-09-10) — 측정 계층 우선 구축 순서(§4.1 M, §5), 기간·규모 파라미터화(SIM-003), 시간 제어·Backend-only(SIM-012/013), FREEZE-001 KPI 추가  
+**Revision:** v2.2 (2026-09-10) — 파트 격리 요구사항 ISO-001~005 신설(§33), 저장소 구조를 파트 기준으로 재편(§31) · v2.1 (2026-09-10) — 측정 계층 우선 구축 순서(§4.1 M, §5), 기간·규모 파라미터화(SIM-003), 시간 제어·Backend-only(SIM-012/013), FREEZE-001 KPI 추가  
 **Based on:** `AI_ROI_과제내용.pdf`, `AI_Retention_ROI_PRD_v2.md`  
 **Source Priority:** Assignment Original PDF > Latest PRD > Implementation Decisions  
 **Target Runtime:** Python 3.10+, PyTorch 2.0+, Docker / Docker Compose, CPU  
@@ -1798,9 +1798,13 @@ results/monitoring_report.json
 
 # 31. Repository Structure
 
+**[PROJECT]** 구조는 §33 ISO-001의 파트 경계를 반영한다. 각 파트 디렉터리에는 `AGENTS.md`와 `CLAUDE.md`를 함께 둔다 (ISO-004).
+
 ```text
 project/
 ├── README.md
+├── AGENTS.md                  ← 에이전트 지침 본문
+├── CLAUDE.md                  ← @AGENTS.md import 한 줄
 ├── docker-compose.yml
 ├── requirements.txt
 ├── config/
@@ -1809,55 +1813,60 @@ project/
 │   ├── experiment_config.yaml
 │   └── economic_config.yaml
 ├── src/
+│   ├── AGENTS.md · CLAUDE.md          ← 파트 지도
 │   ├── main.py
-│   ├── data/
-│   │   ├── simulator.py
+│   ├── measurement/                   ← 창구. 아무에게도 의존하지 않는다
+│   │   ├── AGENTS.md · CLAUDE.md
+│   │   ├── schema.py
+│   │   ├── sink.py
+│   │   ├── kpi.py
+│   │   └── economics.py
+│   ├── simulator/                     ← 출제자
+│   │   ├── AGENTS.md · CLAUDE.md
+│   │   ├── api.py                     ← init/advance/snapshot/restore/apply_treatment
 │   │   ├── customer_generator.py
-│   │   ├── behavior_simulator.py
-│   │   ├── treatment_simulator.py
-│   │   └── make_dataset.py
-│   ├── analytics/
-│   │   ├── cohort.py
-│   │   └── journey.py
-│   ├── features/
-│   │   ├── rfm.py
-│   │   ├── behavior_change.py
-│   │   ├── session_quality.py
-│   │   ├── temporal.py
-│   │   ├── sequence.py
-│   │   └── feature_store.py
-│   ├── models/
-│   │   ├── churn_ml.py
-│   │   ├── churn_dl.py
-│   │   ├── ensemble.py
-│   │   ├── evaluate.py
-│   │   └── explain.py
-│   ├── uplift/
-│   │   ├── learners.py
-│   │   ├── evaluate.py
-│   │   └── segmentation.py
-│   ├── clv/
-│   │   └── clv_model.py
-│   ├── segmentation/
-│   │   └── customer_segments.py
-│   ├── optimization/
-│   │   └── budget_optimizer.py
-│   ├── experiments/
 │   │   ├── assignment.py
-│   │   ├── ab_test.py
-│   │   └── statistics.py
-│   ├── monitoring/
-│   │   └── drift.py
-│   └── dashboard/
-│       └── app.py
+│   │   ├── make_dataset.py
+│   │   └── _internal/                 ← Hidden Trait · τ · Potential Outcome
+│   │       ├── AGENTS.md · CLAUDE.md
+│   │       ├── traits.py
+│   │       ├── behavior.py
+│   │       └── treatment_effect.py
+│   ├── decision/                      ← 수험생
+│   │   ├── AGENTS.md · CLAUDE.md
+│   │   ├── analytics/       cohort.py · journey.py
+│   │   ├── features/        rfm.py · behavior_change.py · session_quality.py
+│   │   │                    temporal.py · sequence.py · feature_store.py
+│   │   ├── models/          churn_ml.py · churn_dl.py · ensemble.py
+│   │   │                    evaluate.py · explain.py
+│   │   ├── uplift/          learners.py · evaluate.py · segmentation.py
+│   │   ├── clv/             clv_model.py
+│   │   ├── segmentation/    customer_segments.py
+│   │   ├── optimization/    budget_optimizer.py
+│   │   ├── strategies/      rule_based.py · ai_strategies.py
+│   │   ├── experiments/     ab_test.py · statistics.py
+│   │   ├── monitoring/      drift.py
+│   │   └── dashboard/       app.py
+│   ├── diagnostics/                   ← 채점자. 아무도 import하지 않는다
+│   │   ├── AGENTS.md · CLAUDE.md
+│   │   ├── loader.py
+│   │   └── uplift_oracle.py
+│   └── orchestration/                 ← 지휘자
+│       ├── AGENTS.md · CLAUDE.md
+│       └── runner.py
 ├── data/
-│   ├── raw/
-│   └── processed/
+│   ├── raw/                  전체 접근
+│   ├── processed/            전체 접근
+│   ├── hidden/               simulator · diagnostics 만
+│   └── ground_truth/         diagnostics 전용
 ├── models/
-├── results/
+├── results/                  decision · orchestration 만
 ├── docs/
 └── tests/
+    └── test_isolation.py     파트 격리 강제
 ```
+
+`src/experiments/assignment.py`는 처치 배정이 시뮬레이터의 책임이므로 `src/simulator/assignment.py`로 둔다. `src/monitoring/`은 운영 판단이므로 `decision` 하위에 둔다.
 
 ---
 
@@ -1944,7 +1953,7 @@ experiment_version
 
 ## NFR-002 Leakage Prevention
 
-Hidden Trait 및 Future Event가 AI Feature에 포함되면 안 된다.
+Hidden Trait 및 Future Event가 AI Feature에 포함되면 안 된다. 강제 수단은 ISO-001~005를 따른다.
 
 ## NFR-003 Experiment Integrity
 
@@ -1978,6 +1987,70 @@ Control/Treatment 간 다음은 동일해야 한다.
 ## NFR-006 Error Handling
 
 입력/결과 파일 부재 시 원인과 해결 방법을 명확히 출력한다.
+
+---
+
+# 33.1 Part Isolation (ISO)
+
+**[PROJECT]** PRD v2.2 §21.1의 격리 아키텍처를 검증 가능한 요구사항으로 옮긴다.
+
+## ISO-001 Part Boundary [MUST]
+
+소스는 다음 5개 파트로 나눈다. 파트 경계는 §31 구조를 따른다.
+
+```text
+measurement   창구   — 아무에게도 의존하지 않는다
+simulator     출제자 — 정답을 생성한다
+decision      수험생 — 행동 기록만으로 추론한다
+diagnostics   채점자 — 사후 진단 전용
+orchestration 지휘자 — 명령만 내린다
+```
+
+## ISO-002 Import Restriction [MUST]
+
+| 모듈 | 금지 대상 |
+|---|---|
+| `src.decision` | `src.simulator`, `src.diagnostics` |
+| `src.simulator` | `src.decision`, `src.diagnostics` |
+| `src.measurement` | `src.simulator`, `src.decision`, `src.diagnostics` |
+| `src.orchestration` | `src.simulator._internal`, `src.diagnostics` |
+
+`src.diagnostics`는 **어떤 모듈도 import하지 않는다.** 리포트 생성 단계에서 독립 실행한다.
+
+## ISO-003 Data Path Restriction [MUST]
+
+| 경로 | 접근 가능 |
+|---|---|
+| `data/raw/`, `data/processed/` | 전체 |
+| `data/hidden/` | `simulator`, `diagnostics` |
+| `data/ground_truth/` | `diagnostics` 전용 |
+| `results/` | `decision`, `orchestration` |
+
+`simulator`는 `results/`를 읽지 않는다. AI 성능을 근거로 한 시뮬레이터 조정을 차단하기 위함이다 (FREEZE-002).
+
+## ISO-004 Agent Guides [MUST]
+
+`src/`와 각 파트 디렉터리에 `AGENTS.md`(본문)와 `CLAUDE.md`(`@AGENTS.md` import 한 줄)를 함께 둔다. Codex와 Claude가 같은 지침을 읽게 하기 위함이며, `CLAUDE.md`에 내용을 복제하지 않는다.
+
+각 파트의 `AGENTS.md`에는 최소한 다음을 명시한다.
+
+- 그 파트의 역할과 읽어서는 안 되는 경로
+- 해당 파트에 적용되는 GATE 봉인 항목
+- 위반 상황에서의 행동 (작업 중단 후 사용자 보고)
+
+## ISO-005 Isolation Test [MUST]
+
+```bash
+python3 -m unittest tests.test_isolation
+```
+
+`tests/test_isolation.py`는 AST 분석으로 ISO-002·ISO-003 위반과 ISO-001·ISO-004의 구조·지침 파일 존재를 검사한다. 표준 라이브러리만 사용하여 의존성 설치 없이 실행할 수 있어야 한다. `src/` 변경이 포함된 모든 PR에서 실행하고 결과를 기록한다.
+
+**`.gitignore`를 격리 수단으로 사용하지 않는다.** 저장소 반영 여부만 정할 뿐 런타임 접근을 막지 못하고 위반해도 실패하지 않는다. 민감 산출물의 삭제도 금지한다 — NFR-001 재현성과 UP-005 사후 진단이 깨진다.
+
+## ISO-006 Seal Record [SHOULD]
+
+결과 리포트와 `data/data_version.yaml`에 실행 시점의 `simulator_commit`을 기록한다. GATE 1 봉인 시점의 값과 다르면 FREEZE-003에 따라 Baseline부터 전 전략을 재실행한다.
 
 ---
 

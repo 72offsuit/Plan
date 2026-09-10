@@ -1,7 +1,7 @@
 # Product Requirements Document
 ## AI 기반 고객 이탈 예측 및 리텐션 ROI 최적화 시스템
 
-**Document Version:** v2.1  
+**Document Version:** v2.2  
 **Status:** Integrated PRD / Implementation Baseline  
 **Project Domain:** E-Commerce / CRM / Customer Retention / AI Decision Optimization  
 **Reference Service:** 반복구매형 온라인 장보기 커머스  
@@ -23,6 +23,9 @@
 
 ## Revision
 
+- **v2.2 (2026-09-10)** [PROJECT-DECISION]
+  - Simulator / Decision 파트 코드 격리 아키텍처 확정 (§21.1)
+  - 격리 강제 수단 3층(디렉터리 지침 · import 검사 · 봉인 커밋 기록) 정의 (§21.1, §80 Risk 1)
 - **v2.1 (2026-09-10)** [PROJECT-DECISION]
   - 구축 순서를 `서비스 → 측정 계층 → 시뮬레이터 → Rule-based → AI`로 확정 (§10, §86, §87)
   - 시뮬레이션 기간·고객 수를 고정값이 아닌 실행 파라미터로 정의 (§24)
@@ -855,6 +858,70 @@ search_count
 cs_contact_count
 review_count
 ```
+
+## 21.1 [PROJECT-DECISION] 파트 격리 아키텍처
+
+Observable / Hidden 구분은 **원칙**이고, 이 절은 그 원칙을 **코드 구조로 강제하는 방법**을 정한다.
+
+### 왜 필요한가
+
+`Simulator`는 고객 행동의 정답을 만들어내고, `Decision`은 그 행동 기록만 보고 정답을 맞혀야 한다. 수험생이 답안지를 보면 점수는 높지만 실력은 0이다. 그런데 **가장 위험한 누수는 코드가 파일을 훔쳐보는 것이 아니라, AI 성능이 낮다는 이유로 시뮬레이터를 고치는 것**이다 (§80 Risk 1). 사람도 코딩 에이전트도 이 유혹에 빠지므로, 선의에 기대지 않고 구조로 막는다.
+
+### 파트 구분
+
+```text
+src/measurement/     창구   — 이벤트 스키마 · KPI · 경제 규칙 · Event Sink
+src/simulator/       출제자 — 고객 생성 · 행동 · 처치 반응
+    _internal/              Hidden Trait · τ_i · Potential Outcome
+src/decision/        수험생 — Feature · Churn · Uplift · CLV · 전략 · 최적화 · 대시보드
+src/diagnostics/     채점자 — Ground-truth 대비 사후 진단 전용
+src/orchestration/   지휘자 — 양쪽에 명령만 내린다
+```
+
+### import 경계
+
+| 이 모듈이 | import할 수 없는 대상 |
+|---|---|
+| `src.decision` | `src.simulator`, `src.diagnostics` |
+| `src.simulator` | `src.decision`, `src.diagnostics` |
+| `src.measurement` | `src.simulator`, `src.decision`, `src.diagnostics` |
+| `src.orchestration` | `src.simulator._internal`, `src.diagnostics` |
+
+`measurement`는 아무에게도 의존하지 않는다. 창구가 한쪽 편을 들면 계약이 아니게 된다. `diagnostics`는 **어떤 모듈도 import하지 않으며** 리포트 생성 단계에서 독립 실행한다.
+
+### 데이터 경로 경계
+
+| 경로 | 접근 가능 파트 |
+|---|---|
+| `data/raw/`, `data/processed/` | 전체 |
+| `data/hidden/` | `simulator`, `diagnostics` |
+| `data/ground_truth/` | `diagnostics` 전용 |
+| `results/` | `decision`, `orchestration` — **`simulator`는 읽지 않는다** |
+
+### 강제 수단 3층
+
+| 층 | 수단 | 역할 |
+|---|---|---|
+| ① 알린다 | 파트 디렉터리마다 `AGENTS.md` + `CLAUDE.md` | 사람과 코딩 에이전트가 **자기 파트 경계를 알고 시작**한다 |
+| ② 막는다 | `tests/test_isolation.py` (AST 기반 import·경로 검사) | 경계를 넘는 코드가 들어오면 **검사가 실패한다** |
+| ③ 들키게 한다 | 결과 리포트에 `simulator_commit` 기록 | 봉인 후 시뮬레이터를 고치면 **값이 어긋나 드러난다** |
+
+`.gitignore`는 이 목적에 사용하지 않는다. 저장소 반영 여부를 정할 뿐 **런타임 접근을 막지 못하고, 어겨도 아무 일이 일어나지 않기 때문**이다. 민감 산출물(`data/hidden/`, `data/ground_truth/`)은 생성물이므로 `data/` 전체를 ignore하면 저장소에는 자연히 들어가지 않는다. **삭제도 하지 않는다** — 재현성(NFR-01)과 사후 진단(§46)이 깨진다.
+
+### 협업 시 파트 배정
+
+여러 작업자·에이전트가 나눠 개발할 때 파트를 명시한다. 다만 **파트 배정보다 순서가 더 결정적이다.**
+
+```text
+Simulator 파트 완료 → GATE 1 봉인 → 이후 Decision 파트만 작업
+                                   → 시뮬레이터 수정이 필요하면 전 전략 재실행
+```
+
+봉인 후에는 Simulator 담당자도 자기 코드를 고치지 않는다. 한 사람이 양쪽을 모두 담당하더라도 이 순서를 지키면 결과는 유효하고, 순서를 어기면 파트를 아무리 잘 나눠도 무효다.
+
+### 현실적 기대치
+
+소규모 팀에서 완전한 격리는 불가능하다. 목표는 **누수 0이 아니라 누수가 드러나게 하는 것**이다. 결과 리포트에 `simulator_commit`·`data_version`·`config` 해시를 남기면 사후에 누구든 검증할 수 있다.
 
 ---
 
@@ -2694,6 +2761,8 @@ AI 기능을 추가한다고 항상 ROI가 상승하지 않는다.
 # 80. Risks
 
 ## Risk 1. Simulator Tuning Leakage
+
+**완화 수단은 §21.1 격리 아키텍처 3층(디렉터리 지침 · import 검사 · 봉인 커밋 기록)이다.**
 
 AI 결과를 좋게 만들기 위해 Simulator Probability를 변경할 위험.
 
