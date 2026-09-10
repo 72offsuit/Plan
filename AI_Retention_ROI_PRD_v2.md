@@ -1,7 +1,7 @@
 # Product Requirements Document
 ## AI 기반 고객 이탈 예측 및 리텐션 ROI 최적화 시스템
 
-**Document Version:** v2.2  
+**Document Version:** v2.3  
 **Status:** Integrated PRD / Implementation Baseline  
 **Project Domain:** E-Commerce / CRM / Customer Retention / AI Decision Optimization  
 **Reference Service:** 반복구매형 온라인 장보기 커머스  
@@ -23,6 +23,10 @@
 
 ## Revision
 
+- **v2.3 (2026-09-10)** [PROJECT-DECISION]
+  - §69 Dashboard Technology 의 [TBD] 를 **Next.js + TypeScript** 로 확정
+  - 대시보드 데이터 전달 경로를 결과 파일 읽기로 확정 (§69.1)
+  - 커머스 실측 이벤트를 시뮬레이터와 동일 경로로 수집한다는 전제 명시 (§10.1)
 - **v2.2 (2026-09-10)** [PROJECT-DECISION]
   - Simulator / Decision 파트 코드 격리 아키텍처 확정 (§21.1)
   - 격리 강제 수단 3층(디렉터리 지침 · import 검사 · 봉인 커밋 기록) 정의 (§21.1, §80 Risk 1)
@@ -409,6 +413,12 @@ Assignment Requirement
 1. 무엇을 측정하고 어떤 통계를 잡을지가 먼저 정해져야, 시뮬레이터가 **측정되지 않는 행동을 구현하느라 낭비하지 않고, 측정에 필요한 신호를 빠뜨리지 않는다.**
 2. 측정 계층이 서비스와 시뮬레이터 사이의 **계약**이 되므로, AI_ROI가 실제 서비스와 동일한 구조·환경으로 인식된다.
 3. 시뮬레이터가 UI를 타지 않고 Backend에서 측정 계층에 직접 기록하므로, 20,000명 × 1개월치 데이터를 실시간이 아니라 **수 초~수 분 안에** 생성해 AI ROI 결과를 빠르게 확인할 수 있다.
+
+### 커머스 실측 이벤트도 같은 경로로 들어온다
+
+측정 계층의 Sink 는 시뮬레이터만을 위한 것이 아니다. **`Ecommerce_Service` 의 실제 사용자 동작도 같은 스키마로 이 Sink 에 기록**되어 동일한 지표 계산을 거친다. 두 저장소는 런타임 의존이 없고 공유하는 것은 스키마뿐이다.
+
+따라서 측정 계층은 커머스가 아직 제공하지 않는 필드(카테고리·원가 등)를 **누락으로 처리하되 조용히 0 으로 채우지 않는다.** 결손을 명시적으로 기록하고, 그 필드에 의존하는 지표는 계산 불가로 표시한다.
 
 ### 주의 — 측정 계층은 "무엇을 기록할지"를 정한다. "고객이 무엇을 하지 않을지"까지 정하지 않는다.
 
@@ -2209,21 +2219,57 @@ Manual Refresh
 
 # 69. Dashboard Technology
 
-과제 허용:
+## [PROJECT-DECISION] Next.js + TypeScript 로 확정
 
-- Streamlit
-- Dash
-- Gradio
+과제 원문이 허용한 후보는 Streamlit · Dash · Gradio 이며 실행 예시가 `localhost:8501` 이었다. v2.3 에서 **Next.js + TypeScript** 로 확정한다.
 
-과제 실행 예시가:
+### 확정 근거
+
+`Plan/DESIGN.md` 는 커머스와 대시보드가 **하나의 디자인 시스템을 공유**한다고 정의하고, 대시보드 전용 토큰(`dashboard-max` 1440px, `dashboard-sidebar` 224px, `metric-card`, `metric`, `table-number`)과 패턴(지표 카드 순서, 표 44px 행 높이, 4열→2열→1열 반응형, 팝오버·대화상자 그림자와 레이어 순서)을 이미 규정하고 있다. 같은 문서가 **"공유 토큰·UI 코드의 배포 여부는 대시보드 스택 확인 후 정한다"** 며 이 결정을 남겨두었다.
+
+Streamlit 으로는 위 규정을 충족할 수 없다.
+
+| DESIGN.md 규정 | Streamlit 제약 |
+|---|---|
+| `dashboard-sidebar` 224px 고정 | 사이드바 폭을 CSS 주입 없이 지정할 수 없다 |
+| `metric-card` 형태·여백·테두리 | `st.metric` 의 스타일을 제어할 수 없다 |
+| 지표 카드의 **컨테이너 폭 기반** 4열→2열→1열 | `st.columns` 는 고정 비율이며 반응형이 없다 |
+| 표 44px 행 높이 · `tnum` · 텍스트 좌/수치 우 정렬 | `st.dataframe` 제어가 제한적이다 |
+| 팝오버·대화상자 그림자와 레이어 순서 | 적용 수단이 없다 |
+
+결정적 근거는 **토큰 이중 정의**다. DESIGN.md 는 "동일한 값을 UI 마다 새로 정의하지 않고 토큰을 한 곳에서 스타일로 연결한다" 고 규정한다. `Ecommerce_Service` 에는 이미 YAML 토큰을 CSS 변수로 생성하고 정본 일치를 검증하는 파이프라인이 동작한다. Streamlit 을 선택하면 이 파이프라인을 재사용할 수 없어 토큰을 두 벌 관리하게 되고 정본 원칙이 깨진다.
+
+부수적으로 `AI_ROI` 를 **`Ecommerce_Service` 와 동일한 구조·환경으로 인식**한다는 전제(§10)와도 맞는다.
+
+### 포기하는 것
+
+Python 단일 스택이 아니게 되므로 프론트엔드 빌드와 데이터 전달 경로가 추가된다. 이는 §69.1 로 최소화한다.
+
+## 69.1 [PROJECT-DECISION] 데이터 전달 경로
+
+대시보드는 **결과 파일을 읽는다.** 별도 API 서버를 두지 않는다.
 
 ```text
-http://localhost:8501
+src/decision/*  (Python)
+      ↓  배치 산출
+results/*.json · results/*.csv
+      ↓  파일 읽기
+dashboard/  (Next.js)
 ```
 
-를 요구하므로 Streamlit이 가장 자연스러운 후보지만, 최종 기술 선택은:
+근거: 대시보드가 보여주는 것은 배치 산출물이고, 요구되는 갱신은 수동 새로고침(SRS DB-011)뿐이다. 실시간 조회가 없으므로 API 계층은 불필요한 복잡도다. 실시간 요구가 생기면 그때 도입한다.
 
-**[TBD]**
+### 포트
+
+```text
+http://localhost:3001
+```
+
+`Ecommerce_Service` 가 3000 을 사용하므로 3001 을 쓴다. 과제 원문의 `8501` 은 Streamlit 기본 포트를 전제한 값이며 이 프로젝트의 제약이 아니다.
+
+### 격리 제약
+
+`dashboard/` 는 §21.1 의 `decision` 파트와 동일한 제약을 받는다. `results/` 와 `data/processed/` 만 읽고 `data/hidden/` · `data/ground_truth/` · `src/simulator/` 에 접근하지 않는다.
 
 ---
 

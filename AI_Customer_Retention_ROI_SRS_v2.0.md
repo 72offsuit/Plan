@@ -1,9 +1,9 @@
 # Software Requirements Specification (SRS)
 ## AI 기반 고객 이탈 예측 및 리텐션 ROI 최적화 시스템
 
-**Document Version:** v2.2  
+**Document Version:** v2.3  
 **Status:** Implementation Baseline / Assignment-aligned  
-**Revision:** v2.2 (2026-09-10) — 파트 격리 요구사항 ISO-001~005 신설(§33), 저장소 구조를 파트 기준으로 재편(§31) · v2.1 (2026-09-10) — 측정 계층 우선 구축 순서(§4.1 M, §5), 기간·규모 파라미터화(SIM-003), 시간 제어·Backend-only(SIM-012/013), FREEZE-001 KPI 추가  
+**Revision:** v2.3 (2026-09-10) — 대시보드 스택을 Next.js 로 확정(DB-001/002), 결과 파일 전달 경로(DB-013), 커머스 실측 이벤트 수용(MEA-001~003) · v2.2 (2026-09-10) — 파트 격리 요구사항 ISO-001~005 신설(§33), 저장소 구조를 파트 기준으로 재편(§31) · v2.1 (2026-09-10) — 측정 계층 우선 구축 순서(§4.1 M, §5), 기간·규모 파라미터화(SIM-003), 시간 제어·Backend-only(SIM-012/013), FREEZE-001 KPI 추가  
 **Based on:** `AI_ROI_과제내용.pdf`, `AI_Retention_ROI_PRD_v2.md`  
 **Source Priority:** Assignment Original PDF > Latest PRD > Implementation Decisions  
 **Target Runtime:** Python 3.10+, PyTorch 2.0+, Docker / Docker Compose, CPU  
@@ -305,7 +305,7 @@ docker-compose up
 **Acceptance Criteria**
 
 - Fresh clone에서 build 성공
-- Dashboard 실행
+- Dashboard 실행 (`http://localhost:3001`, DB-002)
 - Config 로드 성공
 - 필요한 volume/directories 자동 생성
 - 필수 결과가 없는 초기 상태에서는 생성/실행 안내 제공
@@ -812,6 +812,37 @@ recommended_action
 expected_action_cost
 expected_incremental_value
 ```
+
+---
+
+# 10.1 Measurement Ingestion (MEA)
+
+**[PROJECT]** 측정 계층은 시뮬레이터 생성분과 **`Ecommerce_Service`의 실측 동작**을 같은 스키마로 받는다 (PRD v2.3 §10).
+
+## MEA-001 Single Contract [MUST]
+
+두 소스가 동일한 DATA-003 스키마로 동일한 Sink에 기록한다. 저장소 간 런타임 의존은 없으며 공유하는 것은 스키마뿐이다. 커머스가 기록해야 할 이벤트와 필드는 `AI_ROI/docs/event_schema.md`를 정본으로 한다.
+
+## MEA-002 Source Distinction [MUST]
+
+수집한 이벤트의 출처를 구분할 수 있어야 한다.
+
+```text
+simulator_version, random_seed 가 있으면  → 시뮬레이터 생성분
+둘 다 null 이면                          → 커머스 실측분
+```
+
+실험 결과 산출에는 **시뮬레이터 생성분만** 사용한다. 실측분을 섞으면 처치·통제 배정이 성립하지 않는다. 실측분은 스키마 검증과 현실성 대조에 사용한다.
+
+## MEA-003 Partial Source Tolerance [MUST][PROJECT]
+
+커머스가 아직 제공하지 않는 필드가 있어도 수집이 실패하지 않아야 한다. 2026-09-10 기준 미제공: `category`, 원가 기반 값, 이벤트 기록 자체 (`Ecommerce_Service` #24~#30).
+
+- 누락 필드를 **0이나 기본값으로 조용히 채우지 않는다.** null로 두고 결손을 기록한다.
+- 결손 필드에 의존하는 지표는 **계산 불가로 표시**한다. 추정값을 만들어내지 않는다.
+- 수집 리포트에 소스별 필드 충족률을 남긴다.
+
+근거: 원가가 없으면 기여이익이 계산되지 않는데(PRD §62), 이를 0으로 채우면 이익이 매출과 같아져 **잘못된 결론이 조용히 만들어진다.**
 
 ---
 
@@ -1659,15 +1690,21 @@ Holdout은 다음에 사용하지 않는다.
 
 # 28. Dashboard
 
-## DB-001 Framework [MUST]
+## DB-001 Framework [MUST][PROJECT]
 
-Streamlit / Dash / Gradio 중 하나. `localhost:8501` 요구를 고려하면 Streamlit을 권장한다.
+**Next.js + TypeScript.** 확정 근거는 PRD v2.3 §69를 따른다.
 
-## DB-002 Port [MUST]
+요약: `Plan/DESIGN.md`가 커머스와 대시보드의 공유 디자인 시스템을 정의하고 대시보드 전용 토큰·패턴을 이미 규정하는데, Streamlit으로는 사이드바 폭·지표 카드 형태·컨테이너 폭 기반 반응형·표 행 높이·그림자 규정을 충족할 수 없다. 무엇보다 `Ecommerce_Service`에서 동작 중인 토큰 생성 파이프라인을 재사용할 수 없어 **토큰을 두 벌 관리**하게 되고 DESIGN.md의 정본 원칙이 깨진다.
+
+과제 원문의 Streamlit / Dash / Gradio 선택지는 **기존 과제 기준**이며 이 프로젝트의 제약이 아니다.
+
+## DB-002 Port [MUST][PROJECT]
 
 ```text
-http://localhost:8501
+http://localhost:3001
 ```
+
+`Ecommerce_Service`가 3000을 사용하므로 3001을 쓴다. 과제 원문의 `8501`은 Streamlit 기본 포트를 전제한 값이다.
 
 ## DB-003 Churn View [MUST]
 
@@ -1732,7 +1769,29 @@ Data Update는 최소 수동 새로고침을 지원한다.
 
 ## DB-012 UI/Logic Separation [SHOULD]
 
-Dashboard `app.py`는 UI 중심으로 유지하고 계산 로직은 `src/` 모듈에서 import한다.
+`dashboard/`는 표시에 집중하고 **계산을 수행하지 않는다.** 지표·집계·모델 산출은 `src/decision/`이 배치로 계산해 결과 파일로 남기고, 대시보드는 그 파일을 읽어 표시한다.
+
+## DB-013 Data Delivery [MUST][PROJECT]
+
+```text
+src/decision/*  (Python)
+      ↓  배치 산출
+results/*.json · results/*.csv
+      ↓  파일 읽기
+dashboard/  (Next.js)
+```
+
+- 별도 API 서버를 두지 않는다. 요구되는 갱신은 수동 새로고침(DB-011)뿐이고 실시간 조회가 없다.
+- 결과 파일이 없는 초기 상태에서는 **생성 방법을 안내**한다 (SYS-001 Acceptance Criteria와 동일).
+- 결과 파일에는 `data_version` · `simulator_commit` · 생성 시각을 포함해 대시보드가 **무엇을 보여주고 있는지** 표시할 수 있게 한다.
+
+## DB-014 Isolation [MUST][PROJECT]
+
+`dashboard/`는 ISO-001의 `decision` 파트와 동일한 제약을 받는다.
+
+- 읽기 허용: `results/`, `data/processed/`
+- 접근 금지: `data/hidden/`, `data/ground_truth/`, `src/simulator/`
+- `dashboard/`에도 `AGENTS.md`와 `CLAUDE.md`를 둔다 (ISO-004)
 
 ---
 
@@ -1845,8 +1904,7 @@ project/
 │   │   ├── optimization/    budget_optimizer.py
 │   │   ├── strategies/      rule_based.py · ai_strategies.py
 │   │   ├── experiments/     ab_test.py · statistics.py
-│   │   ├── monitoring/      drift.py
-│   │   └── dashboard/       app.py
+│   │   └── monitoring/      drift.py
 │   ├── diagnostics/                   ← 채점자. 아무도 import하지 않는다
 │   │   ├── AGENTS.md · CLAUDE.md
 │   │   ├── loader.py
@@ -1854,6 +1912,10 @@ project/
 │   └── orchestration/                 ← 지휘자
 │       ├── AGENTS.md · CLAUDE.md
 │       └── runner.py
+├── dashboard/                         ← Next.js. decision 과 동일한 격리 제약 (DB-014)
+│   ├── AGENTS.md · CLAUDE.md
+│   ├── package.json
+│   └── app/
 ├── data/
 │   ├── raw/                  전체 접근
 │   ├── processed/            전체 접근
