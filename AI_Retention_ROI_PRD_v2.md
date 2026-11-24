@@ -1,8 +1,8 @@
 # Product Requirements Document
 ## AI 기반 고객 이탈 예측 및 리텐션 ROI 최적화 시스템
 
-**Document Version:** v2.3  
-**Status:** Integrated PRD / Implementation Baseline  
+**Document Version:** v3.0  
+**Status:** Final Sprint Baseline — 산업체 멘토링 반영 (v3.0)  
 **Project Domain:** E-Commerce / CRM / Customer Retention / AI Decision Optimization  
 **Reference Service:** 반복구매형 온라인 장보기 커머스  
 **Benchmark:** 마켓컬리형 반복구매 비즈니스 구조  
@@ -23,6 +23,23 @@
 
 ## Revision
 
+- **v3.0 (2026-11-23)** [PROJECT-DECISION] — 산업체 멘토링(11/13 서면 · 11/17 화상) 반영. 마지막 개발 스프린트(~12/03)와 최종 발표(12/10)의 기준선
+  - 가정한 회사 상황과 고객 · 고객군 정의 근거를 설명 요구사항으로 추가 (§5.4, §17.1)
+  - 이탈 기준의 근거 자료 제시 (§28.1)
+  - 가상 데이터 탐색(EDA)과 등급별 이탈률 (§35.1)
+  - 모델 평가 지표 확장(혼동행렬 · F1 · 상위 리프트 · 확률 분포 / 보정)과 모델 선택 기준 · 표시 일치 (§38.1, §66.4)
+  - 고객군별 모델 성능과 모델 적용 범위 (§38.2)
+  - Train / Validation / Test 시간 분할 확정, 여러 기준일 반복 검증 (§43.1) · 불균형 처리 확정 (§39)
+  - Uplift 학습기(S · T · X-learner) 비교 이유 (§46.1)
+  - 예산 근거 — 규칙 기반 계획 비용 상한 + 고객당 단가 · 매출 대비 비율 (§52.1)
+  - S1 규칙 확정 표기, 규칙 + AI 혼합 전략 S6 추가 (§60, §61.1)
+  - AI 비용 범위 확정 — 금액으로 계산할 수 있는 비용만, 로컬 학습 비용 0원 가정 (§64)
+  - 대시보드 분석 에이전트(읽기 전용 도구 호출 · 텍스트 요약)와 전략 결과 고객 변화 화면 (§67.1, §67.2)
+  - 결과가 나쁠 때 모델 문제와 데이터 문제를 가르는 절차 (§80 Risk 11)
+  - 최종 발표를 "상황 → 문제 → 해결 → 실험 결과" 흐름으로 재구성 (§93)
+  - v3.0 완료 정의 (§90), 상태표 갱신 · 문서 끝 광고 문구 삭제 (§95)
+  - 리뷰 반영(2026-11-23, Plan #6) — 과제 Test 는 학습 고객을 뺀 t2 고객으로(§43.1), 대표 ROI = 증분 마케팅 ROI(§65), EDA 게시 위치 · 공개 범위(§35.1), S6 분기 실측을 GATE 3 동결 조건으로(§61.1, §67.2, §84)
+  - 리뷰 반영 2(2026-11-24, Plan #6) — 최종 평가표를 SRS STR-003 에 맞춤(증분 마케팅 ROI 열 · S6 행, §92), 발표 지표를 기본 · 서버 비용 민감도로 나눔(§93), KPI 목록 · 모니터링 트리거의 AI ROI 를 같은 규칙으로(§66.3, §71)
 - **v2.3 (2026-09-10)** [PROJECT-DECISION]
   - §69 Dashboard Technology 의 [TBD] 를 **Next.js + TypeScript** 로 확정
   - 대시보드 데이터 전달 경로를 결과 파일 읽기로 확정 (§69.1)
@@ -208,6 +225,14 @@ Prediction
 - Push Notification
 
 따라서 Control/Treatment와 Uplift Modeling을 구현하기 용이하다.
+
+## 5.4 [PROJECT-DECISION · v3.0] 가정한 회사 상황
+
+이탈률은 업종과 회사 상황에 따라 크게 다르다. 고객 유치가 잘 되는 회사와 경영이 어려워 이탈이 많은 회사는 조건이 다르다(멘토링 11/17). 그래서 숫자보다 먼저 **어떤 상황의 회사를 가정했는지**를 밝힌다.
+
+- 기본 가정(초안 — 시뮬 팀 근거 문서 §17.1 에서 확정): 반복구매형 온라인 장보기 커머스(§5.1). 신규 고객 유치는 일정 수준으로 꾸준하고, 기존 고객 일부가 구매 간격이 늘어나며 이탈하는 회사.
+- 이 가정에서 쓰는 이탈률 · 구매 주기 · 객단가 같은 고객 지표는 **공개 자료(이커머스 기업 공시 · 업계 리포트 · 공개 데이터셋)의 범위**로 설명한다.
+- 기업 내부 데이터처럼 알 수 없는 값은 참고 사례(멘토링에서 들은 통신사 등급별 이탈률 산출 방식 등)를 근거로 "가설에서 출발해 정했다"고 밝힌다.
 
 ---
 
@@ -737,6 +762,17 @@ AI-derived Business Segment
 - First Purchase 여부가 중요
 - Onboarding 영향을 크게 받음
 
+## 17.1 [PROJECT-DECISION · v3.0] 고객 · 고객군 정의 근거
+
+가상 데이터를 직접 만드는 과제라 **고객과 고객군을 어떻게 정의했는지**가 신빙성의 중심이다(멘토링 11/17). Persona 는 수식보다 아래 순서로 설명한다.
+
+1. 참고한 업계 자료 · 사례 — 출처를 적는다
+2. 거기서 가정한 고객 유형과 행동
+3. 생성 수치는 그 가설에서 출발해 정했고 외부 근거로 점검했다는 흐름 — 숨은 값(Hidden Trait 수치 · 생성 확률)은 공개 문서에 적지 않는다(§21.1)
+4. 왜 이 고객군들을 만들었는지 — 무엇을 실험하려고. 예: 쿠폰에 반응하는 고객 · 반응하지 않는 고객 · 역효과 고객이 섞여 있어야 Uplift 비교가 의미를 갖는다
+
+담당: 시뮬 팀(#225). 시스템 팀은 이 문서를 발표 흐름(§93)에 그대로 인용한다.
+
 ---
 
 # 18. Hidden Behavioral Traits
@@ -1155,6 +1191,14 @@ Churn
 
 Service Freeze 전에 정상 Purchase Cycle Distribution을 분석한 뒤 확정한다.
 
+## 28.1 [PROJECT-DECISION · v3.0] 이탈 기준의 근거 제시
+
+"어떤 고객을 이탈로 봤고, 그 기준은 어떻게 정했나"에 답할 수 있어야 한다(멘토링 11/17).
+
+- 이탈 기준(현재 config 값)의 근거를 **정상 구매 주기 분포 + 공개 참고 자료**로 함께 제시한다. 참고 자료는 출처(발행처 · 연도 · URL)를 적는다.
+- 임계값의 확정 · 변경은 GATE 1 봉인 절차를 따른다(§82). 근거 문서는 값을 바꾸지 않고 "왜 이 값인가"만 설명한다.
+- 담당: 기준 근거 = 시뮬 팀(봉인 대상 결정의 소유자). 관측 데이터의 구매 간격 분포는 시스템 팀 EDA(§35.1)에 싣는다.
+
 ---
 
 # 29. Treatment / Control Assignment
@@ -1339,6 +1383,23 @@ M12
 
 을 분석한다.
 
+## 35.1 [PROJECT-DECISION · v3.0] 가상 데이터 탐색(EDA)
+
+가상 데이터를 만들고 **열어 보지 않으면** 신빙성을 설명할 수 없다(멘토링 11/17 — 데이터를 만들고 설명하지 않은 사례). 발표와 문서에 EDA 를 싣는다.
+
+| 무엇 | 담당 | 쓰는 데이터 |
+|---|---|---|
+| 전체 고객 중 이탈 고객 비율 · 기간별 추이 | 시스템 | 관측 이벤트 |
+| 관측 가능한 고객 등급별 이탈률 — 가치 등급(구매 금액 구간) · 구매 횟수 · 가입 시기(신규 / 기존) · 주 구매 상품군 | 시스템 | 관측 이벤트 |
+| 구매 간격 분포(이탈 기준 근거 §28.1) · 처치군별 재구매율(A/B) | 시스템 | 관측 이벤트 · 탐색 실험 |
+| 고객군(Persona) 설계 의도 대비 생성 결과 — 구매 빈도 · 이탈률이 참고 자료 범위 안인지 | 시뮬 | 생성 데이터(시뮬 팀 내부) |
+
+- 등급별 이탈률은 통신사가 골드 · 실버 같은 등급별로 이탈률을 조사하는 방식과 같은 틀로 보여준다(멘토링 사례).
+- 시스템 팀 EDA 는 숨은 Persona 라벨을 쓰지 않는다(§21). 시뮬 팀 EDA 는 AI 결과를 담지 않는다(§80 Risk 1).
+- **게시 위치와 공개 범위:** `results/eda/` 와 대시보드 · 리포트에는 시스템 팀의 관측 EDA(위 표 1~3행, SRS ANA-007 · 008)만 싣는다.
+  - 시뮬 팀의 Persona 별 생성 결과(4행)는 시뮬 팀 내부 문서에 둔다 — 시스템 팀 열람 금지(`docs/team_boundaries.json`).
+  - 팀 사이에 넘기는 것은 Persona 라벨 · 생성 규칙 · 처치 효과 실측을 뺀 **관측 통계 공개판**(#163)뿐이다. 시뮬 팀은 `results/` 를 읽지 않는다(SRS DOC-010).
+
 ---
 
 # 36. Feature Engineering Requirements
@@ -1464,6 +1525,28 @@ CPU 환경과 과제 범위를 고려해 MVP는 **File-based Feature Store**를 
 - SHAP Local
 - Top 10 Feature Importance
 
+## 38.1 [PROJECT-DECISION · v3.0] 평가 지표와 모델 선택 기준
+
+ROC-AUC 하나로는 채택 근거가 부족하다(멘토링 11/13 · 11/17). 다음을 함께 보고 **무엇을 종합해 골랐는지** 적는다.
+
+| 지표 | 보는 이유 |
+|---|---|
+| ROC-AUC | 이탈할 고객을 안 할 고객보다 위에 놓는 **순서**의 품질. 대상 고르기가 순위 기반이라 1차 기준 |
+| 혼동행렬(운영 임계값) · Precision · Recall · F1 | F1 은 한 값으로 압축된다 — 혼동행렬을 펼쳐 무엇을 맞히고 틀렸는지 본다 |
+| 상위 k% 리프트 · 포착률(10 · 20 · 30%) | 위험 점수가 높은 고객부터 골랐을 때 이탈 고객을 얼마나 잡는지 — 예산이 대상 수를 제한하는 운영 조건과 같다 |
+| 확률 분포 · 보정(Brier · ECE · 신뢰도 그림) | 점수가 한쪽에 몰리는지, 확률을 그대로 믿을 수 있는지 |
+| 고객군별 위 지표(§38.2) | 어디서 잘 맞고 어디서 안 맞는지 |
+
+**선택 규칙**
+- 튜닝 · 선택은 **시간 순서 검증**(§43.1)으로 한다. Test · Final Holdout 은 쓰지 않는다.
+- 1차 기준과 보조 확인 규칙은 GATE 3 전에 결정 기록(DR)으로 고정한다. 기본값: 1차 = 시간 순서 검증 ROC-AUC, 보조 = 상위 20% 리프트 · 보정. 1차 1위가 보조 지표에서 크게 뒤지면 그 사실과 판단을 기록한다.
+- **CLI 요약 · 결과 파일 · 대시보드 · 보고서는 선택에 쓴 점수와 기준을 같은 자리에 보여준다.** 무작위 교차검증 점수만 보이는데 다른 점수로 고르면 오류처럼 읽힌다(멘토링 11/17 — 랜덤 포레스트 점수가 더 높게 보이는데 XGBoost 가 선택된 사례).
+
+## 38.2 [PROJECT-DECISION · v3.0] 고객군별 모델 성능과 적용 범위
+
+- 관측 가능한 고객군(§35.1 등급 · AI 세그먼트 §20)마다 §38.1 지표를 나란히 낸다.
+- 성능이 낮은 고객군은 숨기지 않고 보고한다. 현업처럼 **모델이 잘 맞는 고객군에만 모델을 적용하고 나머지는 규칙으로 운영**하는 선택지를 둔다 — 이 판단은 검증 데이터로만 하고 Test 결과를 보고 바꾸지 않는다. 혼합 전략(§61.1)과 연결된다.
+
 ---
 
 # 39. Class Imbalance
@@ -1476,7 +1559,7 @@ CPU 환경과 과제 범위를 고려해 MVP는 **File-based Feature Store**를 
 
 정확한 방식:
 
-**[TBD after EDA]**
+**[v3.0 확정]** `class_weight`(balanced · balanced_subsample), 규칙 기준선은 F1 최대 임계 — DR-215
 
 ---
 
@@ -1551,7 +1634,7 @@ Transformer
 
 정확한 Train / Validation / Test 비율:
 
-**[TBD]**
+**[v3.0 확정 — §43.1]** 고정 비율이 아니라 기준일과 라벨 창으로 나누는 시간 분할
 
 원칙:
 
@@ -1560,7 +1643,25 @@ Transformer
 - Churn Label 기간과 Feature Window 분리
 - ML/DL 동일 Test Population
 
-Temporal Split 사용을 우선 검토한다.
+Temporal Split 을 쓴다(§43.1).
+
+## 43.1 [PROJECT-DECISION · v3.0] 시간 분할과 반복 검증
+
+고객 행동은 시간 순서로 쌓이므로 무작위 분할만으로 검증하지 않는다(멘토링 11/17 — 시간 가정 · 시계열 학습 전략).
+
+| 구분 | 데이터 | 쓰임 |
+|---|---|---|
+| Train | 기준일 t1 의 Feature(그 전 이벤트만) · 탐색 실험 무처치군의 42일 라벨 | 학습 |
+| Validation | 앞 기준일 t_prior 로 학습 → t1 로 평가하는 **시간 순서 검증** | 튜닝 · 모델 선택(§38.1) |
+| Test | 기준일 t2 의 Feature · 무처치 분기 42일 라벨 — 학습 · 선택에 쓰지 않은 미래 시점, **최종 모델의 학습 표본(t1 · t_prior)에 든 고객은 뺀다** | 1회 평가 · 과제 Test AUC (GATE 3 동결 뒤) |
+| Final Holdout | 별도 seed 고객(§85) | GATE 4 최종 1회 |
+
+- **고객 분리 — SRS SPLIT-001 을 유지한다.** t2 평가 대상 중 t1 학습(탐색 실험 무처치군) · t_prior 학습에 쓴 고객은 과제 Test 에서 뺀다. 같은 고객을 넣은 t2 평가는 **기존 고객의 미래 시점 평가**(DR-179)로 이름을 따로 붙여 함께 싣되 과제 Test AUC 판정에는 쓰지 않는다.
+  - 고객 분리 Test 는 t1 탐색 실험 대상(t1 Eligible)이 아니던 고객이 중심이라 모집단 구성이 다르다 — 고객 수 · 등급 분포를 함께 적는다.
+  - 표본이 작아 AUC 를 낼 수 없으면 판정 불가로 두고 사유를 적는다. 고객이 겹치는 평가로 대신하지 않는다.
+- 같은 시점 데이터의 무작위 교차검증 점수는 낙관적이다 — 과제 요구(5-Fold)로 함께 싣되 선택 근거로 쓰지 않는다.
+- **여러 기준일 반복 검증(rolling origin):** 사전 기간 안에서 기준일을 여러 번 옮겨 같은 절차를 반복하고, 기준일에 따라 성능이 얼마나 흔들리는지 보고한다. 시계열 학습 전략을 조사한 결과와 채택 이유를 결정 기록으로 남긴다.
+- 기간 길이 · 라벨 창은 `experiment_config` 가 정본이다.
 
 ---
 
@@ -1633,6 +1734,15 @@ results/
 ```text
 docs/uplift_analysis.md
 ```
+
+## 46.1 [PROJECT-DECISION · v3.0] Uplift 학습기 비교 이유
+
+왜 이 학습기들을 비교했는지 설명한다(멘토링 11/17).
+
+- S-learner(기준선): 처치를 Feature 하나로 넣는 가장 단순한 방법. 처치 효과가 작으면 모델이 처치 변수를 덜 써서 효과를 0 쪽으로 줄이는 경향이 있어 비교 기준으로 둔다.
+- T-learner: 처치군 · 대조군을 따로 학습해 차이를 본다. 구조가 단순해 설명이 쉽다.
+- X-learner: 군 크기가 다를 때(이 실험은 무처치 50% · 처치 4종 각 12.5%) 큰 군의 정보를 작은 군 추정에 빌려 쓰도록 설계된 방법이다.
+- 선택은 Validation Qini 로 하고, 고른 이유와 점수를 §38.1 과 같은 방식으로 표시한다.
 
 ---
 
@@ -1767,6 +1877,15 @@ Maximize
 ≤
 Budget
 ```
+
+## 52.1 [PROJECT-DECISION · v3.0] 예산 근거
+
+"왜 이 예산인가"를 설명한다(멘토링 11/13). 현업은 리텐션 예산을 고객당 단가나 매출 대비 비율로 비교적 단순하게 잡는다(멘토링 11/17).
+
+- 기준 예산 = **C_rule** — 규칙 기반 캠페인(S1)이 같은 시점에 대상으로 잡은 고객에게 쓰겠다고 계획한 돈(쿠폰 전량 사용 가정, DR-170). AI 전략은 이 돈을 넘겨 쓸 수 없다.
+- 같은 예산을 **고객당 단가**(C_rule ÷ 규칙 대상 고객 수)와 **매출 대비 비율**(C_rule ÷ 같은 기간 매출)로도 표시해 현업 기준과 비교할 수 있게 한다.
+- 예산이 실제로 묶이는 구간까지 What-if 로 본다 — 구속 예산 비율은 결과를 보기 전에 고정했다(#274).
+- 시간(인력) 비용은 금액으로 1대1 환산하기 어려워 넣지 않는다(§64).
 
 ---
 
@@ -1934,9 +2053,7 @@ No Marketing
 → Win-back Coupon
 ```
 
-정확한 N과 Coupon:
-
-**[TBD]**
+**[v3.0 확정 표기]** 마지막 구매 후 28~90일 · 주문 2회 이상 고객에게 T3(7,000원 쿠폰), 마지막 구매가 오래된 순서. GATE 2 에서 잠근다(SRS BASE-003 · DR-145).
 
 ---
 
@@ -1961,6 +2078,9 @@ Churn + Uplift + CLV
 S5
 Full AI
 + Budget Optimization
+
+S6
+Rule + AI (v3.0, §61.1)
 ```
 
 각 단계의 Business Result를 비교한다.
@@ -1968,6 +2088,24 @@ Full AI
 중요:
 
 > AI 기능이 추가될수록 ROI가 반드시 증가한다고 가정하지 않는다.
+
+## 61.1 [PROJECT-DECISION · v3.0] S6 — 규칙 + AI 혼합 전략
+
+현업은 문자 · 혜택 발송을 대부분 규칙으로 운영한다. AI 는 학습 · 예측 · 검증 · 운영 비용이 들어 ROI 가 안 나오는 경우가 있기 때문이다. 그래도 규칙으로 표현하기 어려운 고객 행동이 있어 AI 를 섞는다(멘토링 11/17). **간단히 정할 수 있는 규칙은 유지하고, 규칙이 정하기 어려운 판단만 AI 가 한다.**
+
+```text
+S6  Rule + AI
+규칙(S1)이 대상 고객을 정한다
+→ AI 가 고객별로 처치 종류(T1~T4)를 고른다
+예산 상한 = C_rule (§52.1)
+```
+
+- 형태는 결과를 보기 전에 정해 둔 두 안(#274 D-1 · D-2) 가운데 **실제 캠페인 운영 형태**를 기준으로 고른 D-1 이다. 규칙과 같은 고객 · 같은 예산이라 "AI 가 무엇을 바꿨는가"가 그대로 보인다.
+- 규칙 밖 고객을 AI 가 맡는 확장(멘토링 제안)은 C_rule 이 규칙 대상에 모두 배정돼 남는 예산이 없다. 그래서 S6 에서 아낀 예산을 규칙 밖 고객에게 쓰는 What-if 로만 본다.
+- 비교 질문: 규칙만(S1) · AI만(S4 · S5) · 규칙 + AI(S6) 가운데 같은 예산에서 어느 쪽 증분이익이 큰가. 현업은 이익이 큰 쪽을 고른다(멘토링 11/17).
+- 평가: 먼저 What-if 기대값으로 내고, GATE 3 전에 같은 시뮬레이터 분기로 실측한다. 분기를 더할 때는 분기 프로토콜 · 결과 파일 · S8 연결 키를 시뮬 팀과 맞춘다.
+- **분기 실측 완료는 GATE 3 동결 조건이다**(SRS GATE 3 · AT-STR-01). 실측 전에는 S6 값을 모든 표 · 화면에 "What-if 기대값(모델 예측)"으로 표시하고, S1~S5 실측값과 같은 열에 섞지 않는다.
+- 이름 주의: 전략 S0~S6 과 AI 세그먼트 S1~S6(§20)은 다른 것이다.
 
 ---
 
@@ -2046,9 +2184,17 @@ AI Investment Cost 범위는 Freeze 전에 결정한다.
 - Model Operating Cost
 - Monitoring Cost
 
-현재 비용값:
+**[v3.0 확정]** 금액으로 계산할 수 있는 비용만 넣는다(멘토링 11/17).
 
-**[TBD]**
+| 항목 | 이번 프로젝트 값 | 이유 |
+|---|---|---|
+| 개발 인력 · 시간 | 넣지 않음 | 시간과 돈은 1대1 로 환산하기 어렵다 |
+| 학습 · 추론 · 모니터링 컴퓨팅 | **0원 가정** | 팀원 로컬 PC 에서 실행한다. 기업은 서버를 써야 해 0원이 아니다 — 한계로 적고, 서버 비용을 넣었을 때 결과가 어떻게 바뀌는지 민감도 표로 보인다 |
+| 마케팅 비용(쿠폰 할인 · 배송비 지원 · 메시지) | 측정값 | Economic Rule(§62) |
+| LLM 에이전트 호출(§67.1) | 호출당 실제 과금 × 호출 수 | 실제로 돈이 나가는 비용. 전략 실행에는 쓰지 않으므로 전략 ROI 와 따로 "분석 운영비"로 적는다 |
+
+- AI Investment Cost 가 0원 가정이라 위 AI ROI 식은 분모가 0 이 된다. 그래서 전략 비교의 대표 ROI 는 **증분 마케팅 ROI**(S1 대비 증분이익 ÷ S1 대비 추가 마케팅비, SRS ROI-005)로 내고, AI Net Incremental Value 는 증분이익과 같다.
+- 서버 비용 민감도: 월 서버 비용을 몇 단계로 가정해 AI Net Incremental Value 와 AI ROI 를 함께 보인다.
 
 ---
 
@@ -2070,7 +2216,12 @@ but
 Coupon Cost 폭증
 ```
 
-최종 판단은 Incremental Profit과 AI ROI까지 포함한다.
+~~최종 판단은 Incremental Profit과 AI ROI까지 포함한다.~~
+
+**[v3.0 확정]** 최종 판단은 **Incremental Profit 과 증분 마케팅 ROI**(§64, SRS ROI-005)로 한다.
+
+- 추가 마케팅비 ≤ 0 이면 ROI 는 계산 불가로 두고, 사유와 구분(S1 보다 적거나 같은 비용으로 이익 증가 / 비용 절감 · 이익 감소)을 적는다. 증분이익과 추가 마케팅비는 늘 함께 싣는다.
+- AI ROI(AI 투자비가 분모)는 로컬 컴퓨팅 0원 가정에서 계산되지 않는다. 서버 비용을 양수로 가정한 민감도 표에서만 **"AI ROI(서버 비용 가정)"** 으로 따로 표시한다(§64).
 
 ---
 
@@ -2106,7 +2257,7 @@ over Rule-based Baseline
 - Incremental Revenue
 - Incremental Profit
 - ROI
-- AI ROI
+- AI ROI — **[v3.0]** 대표 ROI 는 증분 마케팅 ROI 다. AI ROI 는 서버 비용 민감도에서만 "AI ROI(서버 비용 가정)"으로 낸다(§65)
 
 ## 66.4 Churn Model KPI
 
@@ -2122,6 +2273,14 @@ Mandatory:
 ```text
 AUC-ROC >= 0.78
 ```
+
+v3.0 추가(§38.1 · §38.2):
+
+- Confusion Matrix(운영 임계값)
+- Top-k Lift · Capture Rate (10 · 20 · 30%)
+- Probability Distribution · Calibration (Brier · ECE)
+- 고객군별 위 지표
+- 선택 기준과 선택에 쓴 점수
 
 ## 66.5 Uplift KPI
 
@@ -2200,6 +2359,33 @@ segment
 priority_score
 recommended_action
 ```
+
+## 67.1 [PROJECT-DECISION · v3.0] 대시보드 분석 에이전트
+
+차별화 지점이다. 지금 만든 기능을 **에이전트가 불러 쓰는 도구(tool)** 로 등록하고, 별도 챗봇이 아니라 대시보드 안에 붙인다(멘토링 11/17). 고객이 어떤 사람인지 한눈에 알기 어려울 때 고객 특성을 텍스트로 정리해 보여주는 데서 시작한다.
+
+| 도구 | 하는 일 | 읽는 것 |
+|---|---|---|
+| 고객 조회 | 고객 1명의 관측 특성 · 이탈 확률 · 처치 효과 추정 · 가치 · 세그먼트 · 추천 처치 | 고객별 점수 · Target List(`results/`) |
+| 세그먼트 요약 | 세그먼트별 규모 · 평균 점수 · 권장 전략 | `segments` |
+| 전략 비교 | 같은 예산에서 전략별 증분이익 · 마케팅비 · ROI | `strategy_comparison` |
+| 예산 What-if | 미리 계산한 예산 격자의 값 | `strategy_comparison` What-if |
+| 모델 선택 근거 | 고른 모델 · 기준 · 점수(§38.1) | `churn_eval` · `uplift_eval` |
+
+- 에이전트는 질문에 맞는 도구를 스스로 골라 실행하고, 결과를 **근거 수치와 함께 텍스트로** 정리한다. 수치는 도구가 돌려준 값만 쓴다 — 새 지표를 계산하지 않는다(SRS DB-012 · DB-014).
+- **읽기 전용이다.** 쿠폰 발송 · 설정 변경 같은 행동은 하지 않는다. 추천만 하고 결정은 사람이 한다.
+- 숨은 데이터 · 시뮬레이터 내부는 도구 입력에 넣지 않는다(§21.1).
+- API 키가 없거나 호출이 실패하면 "에이전트 미설정 · 호출 실패"를 그대로 표시한다. 빈 답이나 추측을 내지 않는다.
+- 호출 비용을 기록하고 §64 의 "분석 운영비"로 따로 적는다.
+- 범위: 최종 발표 시연용 MVP. 자율 실행(스케줄 · 자동 발송)은 하지 않는다.
+
+## 67.2 [PROJECT-DECISION · v3.0] 의사결정 화면 — 전략을 쓰면 고객이 어떻게 달라지는가
+
+의사결정권자에게는 기술 세부보다 **화면에서 어떤 변화가 있었고 무슨 결정을 내릴 수 있는지**를 보여준다. 대시보드를 보여주는 이유는 어떤 고객들이 넘어갔는지 한눈에 확인할 수 있기 때문이다(멘토링 11/17).
+
+- 같은 예산에서 규칙(S1) · AI(S4 · S5) · 혼합(S6)을 썼을 때 세그먼트별 재구매 · 이탈 고객 수가 무처치(S0) 대비 어떻게 달라졌는지 한 화면에 보인다.
+- 화면 첫 줄에 "결정할 것"(예: 이 예산이면 어떤 전략을 쓸 것인가)과 근거 수치를 적는다.
+- S6 분기 실측 전에는 S6 을 "What-if 기대값"으로 구분해 보이고 실측 전략과 같은 막대 · 열에 섞지 않는다(§61.1).
 
 ---
 
@@ -2326,6 +2512,8 @@ Marketing Cost ↑
 Uplift ↓
 → Treatment Policy Review
 ```
+
+**[v3.0]** `AI ROI < Rule Baseline` 은 **S1 대비 증분이익 < 0** 으로 판정한다. AI ROI 는 로컬 컴퓨팅 0원 가정에서 계산되지 않는다(§64 · §65).
 
 ---
 
@@ -2890,6 +3078,18 @@ Randomization + Balance Check.
 
 Final Holdout Customer Seed 사용.
 
+## Risk 11. 결과가 나쁠 때 원인을 가리지 못함 [v3.0]
+
+모델 성능이 기대보다 낮을 때 원인이 모델일 수도, 입력 데이터일 수도 있다(멘토링 11/17).
+
+**Mitigation — 원인 구분 절차**
+
+1. 시스템 팀 점검(모델 쪽): 규칙 · 로지스틱 기준선 대비 차이, 시간 순서 검증과 무작위 교차검증의 차이, 누수 점검(§43), 고객군별 성능(§38.2), 기준일 반복 검증의 흔들림(§43.1)
+2. 공유 계약 점검(데이터 쪽): 스키마 · 데이터 품질 보고, 공개 realism 지표, 라벨 비율이 참고 자료 범위 안인지(§28.1 · §35.1)
+3. 데이터 쪽이 의심되면 시스템 팀은 **정의 수준의 질문**만 이슈로 보낸다(AI 수치를 담지 않는다). 시뮬 팀은 설계 의도와 대조하고, 결함이면 FREEZE-003(판 올림 → 데이터 재생성 → 기준 실행부터 재실행)을 따른다. 성능을 올리려고 데이터를 고치지 않는다(Risk 1 · 3).
+
+이 절차가 두 팀으로 나눈 이유의 실제 모습이다. 데이터를 만든 쪽과 모델을 만든 쪽이 분리돼 있어야 결과를 보고 데이터를 고치는 일을 막으면서, 데이터 결함은 절차로 고칠 수 있다.
+
 ---
 
 # 81. Open Questions
@@ -3020,6 +3220,8 @@ Environment는 그대로 유지한다.
 - Budget Policy
 
 **서비스와 고객은 그대로 두고 시스템만 개선한다.**
+
+**[v3.0] 동결 조건(SRS GATE 3):** 모델 선택 기준 결정 기록(§38.1) · S6 형태와 분기 실측 완료(§61.1) · Final Holdout(GATE 4)에 쓸 모델 · 정책과 seed 고정. 과제 Test(§43.1) 1회 평가는 동결 **뒤**에 한다.
 
 ---
 
@@ -3421,6 +3623,17 @@ docker-compose up 실행 가능
 - [ ] Module Separation
 - [ ] Docstrings
 
+## v3.0 추가 (멘토링 반영)
+
+- [ ] 모델 선택 기준 DR · CLI / 결과 파일 / 대시보드 / 보고서의 선택 점수 표시 일치 (§38.1)
+- [ ] 혼동행렬 · 상위 리프트 · 확률 분포 · 보정 · 고객군별 지표 (§38.1 · §38.2)
+- [ ] 시간 분할 표 · 기준일 반복 검증 (§43.1)
+- [ ] EDA (§35.1) · 고객 정의 근거 (§17.1) · 이탈 기준 근거 (§28.1)
+- [ ] 예산 근거 표기 (§52.1) · AI 비용 가정과 서버 비용 민감도 (§64)
+- [ ] 혼합 전략 S6 결과 (§61.1)
+- [ ] 분석 에이전트 MVP (§67.1) · 고객 변화 화면 (§67.2)
+- [ ] 원인 구분 절차 문서 (§80 Risk 11)
+
 ---
 
 # 91. Optional / Bonus Scope
@@ -3447,7 +3660,9 @@ Experiment Tracking / Model Registry.
 
 # 92. Final Evaluation Table
 
-| Strategy | Churn | Retention | Repurchase | Revenue | Marketing Cost | Contribution Profit | Incremental Profit | AI ROI |
+**[v3.0]** 최종 평가표의 정본은 **SRS STR-003** 이고 열 · 행이 같다. v2 의 마지막 열 `AI ROI` 를 증분 마케팅 ROI 로 바꾸고 S6 행을 더했다(§65 · §61.1).
+
+| Strategy | Churn | Retention | Repurchase | Revenue | Marketing Cost | Contribution Profit | Incremental Profit | 증분 마케팅 ROI |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | No Action | | | | | | | | |
 | Rule Based | | | | | | | | |
@@ -3455,59 +3670,67 @@ Experiment Tracking / Model Registry.
 | Churn + Uplift | | | | | | | | |
 | + CLV | | | | | | | | |
 | Full AI + Budget | | | | | | | | |
+| Rule + AI (S6) | | | | | | | | |
+
+- 증분 마케팅 ROI = S1 대비 증분이익 ÷ S1 대비 추가 마케팅비(§64, SRS ROI-005). 추가 마케팅비 ≤ 0 이면 계산 불가로 두고 사유와 구분을 적는다(§65) — 빈칸이나 0 으로 두지 않는다.
+- AI ROI 는 이 표에 넣지 않는다. 서버 비용을 가정한 민감도 표에 **"AI ROI(서버 비용 가정)"** 으로 따로 싣는다(§64, SRS ROI-007).
+- S6 은 분기 실측 전에는 "What-if 기대값" 행으로 구분해 싣고 실측 행과 섞지 않는다(§61.1). 분기 실측 완료는 GATE 3 동결 조건이다(§84).
 
 ---
 
 # 93. Final Demo Narrative
 
-### 1. Customer Situation
+## [PROJECT-DECISION · v3.0] 상황 → 문제 → 해결 → 실험 결과
 
-> 반복 구매하던 일부 고객의 방문·구매 간격이 늘어나기 시작한다.
+기능 나열이 아니라 **이야기**로 발표한다(멘토링 11/17). 실험을 보여줄 때마다 "어떤 문제를 풀려고 무엇을 실행했는지"를 먼저 말한다.
 
-### 2. Existing CRM
+### 1. 상황 — 어떤 회사를 가정했나
 
-> 기존 Rule은 최근 N일 미구매 고객 전체에게 Coupon을 보낸다.
+> 반복구매형 장보기 커머스. 고객 유치는 꾸준한데 일부 고객의 구매 간격이 늘어나며 이탈한다. (§5.4)
 
-### 3. Churn AI
+### 2. 데이터 — 고객을 어떻게 정의하고 만들었나
 
-> AI가 누가 이탈할 가능성이 높은지 예측한다.
+> 참고 자료 → 가정한 고객 유형 → 가상 고객 생성. 만든 데이터를 열어 본 결과(EDA): 전체 이탈률 · 등급별 이탈률 · 구매 간격. (§17.1 · §28.1 · §35.1)
 
-### 4. Problem
+### 3. 두 팀 구조 — 왜 나눴고 어떻게 실험했나
 
-> 하지만 Churn Risk가 높다고 해서 모든 고객이 Coupon에 반응하는 것은 아니다.
+> 데이터를 만든 팀과 모델을 만든 팀을 나눠, 결과를 보고 데이터를 고치는 일을 막았다. 결과가 나쁠 때 원인을 가르는 절차. (§21.1 · §80 Risk 11)
 
-### 5. Uplift
+### 4. 문제 — 지금 방식(규칙)의 한계
 
-> Persuadables와 Sure Things/Lost Causes/Sleeping Dogs를 분리한다.
+> 규칙은 "최근 N일 미구매 고객 전체"에게 같은 쿠폰을 보낸다. 싸고 설명하기 쉽지만, 쿠폰 없이도 돌아올 고객과 쿠폰에 반응하지 않는 고객에게도 돈을 쓴다.
 
-### 6. CLV
+### 5. 해결 — AI 가 더한 것
 
-> 반응 가능한 고객 중 가치가 높은 고객을 확인한다.
+> 이탈 예측(누가 떠날까) → 쿠폰 효과 추정(누가 쿠폰에 반응할까) → 고객 가치(누가 중요한가) → 예산 배분. 모델을 왜 골랐는지: 평가 지표 · 선택 기준 · 고객군별 성능. (§38.1 · §38.2 · §46.1)
 
-### 7. Decision
+### 6. 실험 결과 — 같은 고객 · 같은 예산에서 무엇이 달라졌나
 
-> Churn + Uplift + CLV를 이용해 Retention Priority를 계산한다.
+> 무작위 배정 실험(A/B)과 전략 비교 — 규칙만 · AI만 · 규칙 + AI 의 증분이익 · ROI. 규칙으로 다루기 어려운 부분에 AI 를 섞었을 때 무엇이 좋아졌는지 수치로. (§56~§65 · §61.1)
 
-### 8. Budget
+### 7. 의사결정 화면 — 무엇을 결정할 수 있나
 
-> 제한된 예산 안에서 Target Customer를 선택한다.
+> 대시보드에서 전략별 고객 변화와 예산 What-if, 에이전트의 고객 · 전략 요약. (§67.1 · §67.2)
 
-### 9. Experiment
+### 8. 한계와 다음 단계
 
-> 동일 Simulator에서 Rule-based와 AI Strategy를 비교한다.
+> 가상 데이터라는 전제, 로컬 학습 비용 0원 가정, 효과 크기 가정. 실제 운영으로 옮길 때 필요한 것.
 
-### 10. Result
-
-다음을 측정한다.
+측정해 보여줄 값 — **[v3.0]** 기본 지표와 서버 비용 민감도를 나눈다(§65). 기본 지표는 §92 최종 평가표(SRS STR-003)와 같다.
 
 ```text
-Retention
-Churn
-Repurchase
-Revenue
-Marketing Cost
-Incremental Profit
-AI ROI
+기본 — 전략 비교(§92 · SRS STR-003)
+  Retention
+  Churn
+  Repurchase
+  Revenue
+  Marketing Cost
+  Incremental Profit
+  증분 마케팅 ROI   (추가 마케팅비 ≤ 0 이면 계산 불가 + 구분)
+
+민감도 — 서버 비용 가정(§64 · SRS ROI-007)
+  AI Net Incremental Value
+  AI ROI(서버 비용 가정)
 ```
 
 ---
@@ -3550,46 +3773,41 @@ AI ROI
 
 # 95. PRD Status
 
-현재 확정된 것:
+## v3.0 (2026-11-23)
+
+확정된 것:
 
 ```text
 ✅ Assignment Requirements
-✅ 3-System Architecture
-✅ Grocery Commerce Direction
-✅ 5 Product Categories
-✅ Repeated-Purchase Business Model
-✅ Service/Customer Freeze Philosophy
+✅ 3-System Architecture · 파트 격리 (§21.1)
+✅ Grocery Commerce Direction · 5 Product Categories
+✅ Service/Customer Freeze Philosophy · GATE 1~4
 ✅ Churn → Uplift → CLV → Budget Flow
-✅ Rule-based vs AI Experiment Structure
+✅ Rule-based vs AI Experiment Structure · S1 규칙 (§60) · 혼합 전략 S6 (§61.1)
+✅ Dashboard Framework — Next.js (§69)
+✅ Train / Validation / Test 시간 분할 (§43.1)
+✅ AI Cost Definition — 금액 비용만 · 로컬 학습 0원 가정 (§64)
 ✅ Final Holdout Philosophy
 ```
 
-다음 구현 전 확정이 필요한 핵심 항목:
+v2 의 TBD 가운데 구현 · 결정 기록으로 확정된 항목(값은 각 기록이 정본):
+
+| v2 의 TBD | 확정 위치 |
+|---|---|
+| Product Economics | `config/economic_config.yaml` · DR-101 · DR-108 · DR-169 |
+| Persona Distribution · Purchase Cycle | 시뮬 팀 결정 기록 — GATE 1 봉인 대상 |
+| Final Churn Threshold | config 이탈 정의 — GATE 1 봉인 대상 (§28.1) |
+| ML Models · Imbalance | DR-215 (§39) |
+| DL Architecture | DR-218 |
+| Uplift Models | DR-217 · §46.1 |
+| CLV Method | DR-217 (12개월 CLV) |
+| Optimization Algorithm | DR-145 |
+| AI Cost Definition | §64 (v3.0) |
+
+남은 것(마지막 개발 스프린트 ~12/03):
 
 ```text
-TBD Product Economics
-TBD Persona Distribution
-TBD Purchase Cycle Distribution
-TBD Final Churn Threshold
-TBD Main Binary Treatment
-TBD ML Models
-TBD DL Architecture
-TBD Uplift Models
-TBD CLV Method
-TBD Optimization Algorithm
-TBD Dashboard Framework
-TBD AI Cost Definition
+GATE 1 봉인 → GATE 2 기준선 봉인 → GATE 3 모델 · 정책 동결 → GATE 4 최종 홀드아웃
+모델 선택 기준 결정 기록 (§38.1) · 혼합 전략 S6 평가 (§61.1)
+EDA · 근거 문서 (§17.1 · §28.1 · §35.1) · 분석 에이전트 (§67.1)
 ```
-
-즉, **이 PRD부터는 전체 프로젝트의 기준 문서로 사용할 수 있고**, 다음 단계는 PRD를 다시 크게 수정하는 것이 아니라 `TBD` 항목을 하나씩 확정하여 **Simulator Specification → Data/Feature Specification → Technical Architecture** 순서로 내려가면 된다.
-
----
-> **💡 Pro Tip:** Are you ready to create a slide deck from this PRD? Don't start from scratch. Use **Gamma** to convert this PRD into a presentation automatically.
-Use the [Gamma AI Presentation Generator](https://try.gamma.app/PRD)
-_(Sponsored)_
-✅ Professional slides, auto-formatted  
-✅ Dozens of polished, customizable templates  
-✅ Export and share easily (PDF/PowerPoint)  
-✅ No credit card required  
-
-👉 **[Create with Gamma AI – For Free](https://try.gamma.app/PRD)**

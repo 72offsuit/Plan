@@ -1,10 +1,10 @@
 # Software Requirements Specification (SRS)
 ## AI 기반 고객 이탈 예측 및 리텐션 ROI 최적화 시스템
 
-**Document Version:** v2.3  
-**Status:** Implementation Baseline / Assignment-aligned  
-**Revision:** v2.3 (2026-09-10) — 대시보드 스택을 Next.js 로 확정(DB-001/002), 결과 파일 전달 경로(DB-013), 커머스 실측 이벤트 수용(MEA-001~003) · v2.2 (2026-09-10) — 파트 격리 요구사항 ISO-001~005 신설(§33), 저장소 구조를 파트 기준으로 재편(§31) · v2.1 (2026-09-10) — 측정 계층 우선 구축 순서(§4.1 M, §5), 기간·규모 파라미터화(SIM-003), 시간 제어·Backend-only(SIM-012/013), FREEZE-001 KPI 추가  
-**Based on:** `AI_ROI_과제내용.pdf`, `AI_Retention_ROI_PRD_v2.md`  
+**Document Version:** v3.0  
+**Status:** Final Sprint Baseline / Assignment-aligned — 산업체 멘토링 반영  
+**Revision:** v3.0 (2026-11-23) — 산업체 멘토링(11/13 · 11/17) 반영: EDA(ANA-007 · 008), 평가 지표 · 고객군별 성능 · 선택 기준 표시(ML-009~011), 시간 분할 확정(SPLIT-004) · 반복 검증(SPLIT-005), Uplift 학습기 비교 이유(UP-008), 예산 근거(OPT-007), Rule Baseline 확정 표기(BASE-002), 혼합 전략 S6(STR-001 · 003 · 004), AI 비용 범위 확정(ROI-005 · 007 · 008), 선택 근거 · 고객 변화 화면(DB-015 · 016), 분석 에이전트(§28.1 AGT-001~006, DB-013 예외), 근거 문서(DOC-007~010), 인수 시험 · 미결정 · GATE 3 · 완료 정의 갱신 / 리뷰 반영(Plan #6): 과제 Test 고객 분리(SPLIT-001 · 004 · ML-004), 대표 ROI = 증분 마케팅 ROI(ROI-006 · STR-003), EDA 게시 범위(ANA-007 · DOC-010 · AT-ANA-03), S6 분기 실측 = GATE 3 조건(STR-004 · DB-016 · AT-STR-01), AT-AGT-01 보강 · v2.3 (2026-09-10) — 대시보드 스택을 Next.js 로 확정(DB-001/002), 결과 파일 전달 경로(DB-013), 커머스 실측 이벤트 수용(MEA-001~003) · v2.2 (2026-09-10) — 파트 격리 요구사항 ISO-001~005 신설(§33), 저장소 구조를 파트 기준으로 재편(§31) · v2.1 (2026-09-10) — 측정 계층 우선 구축 순서(§4.1 M, §5), 기간·규모 파라미터화(SIM-003), 시간 제어·Backend-only(SIM-012/013), FREEZE-001 KPI 추가  
+**Based on:** `AI_ROI_과제내용.pdf`, `AI_Retention_ROI_PRD_v2.md`(v3.0)  
 **Source Priority:** Assignment Original PDF > Latest PRD > Implementation Decisions  
 **Target Runtime:** Python 3.10+, PyTorch 2.0+, Docker / Docker Compose, CPU  
 **Submission Unit:** Public GitHub Repository  
@@ -927,6 +927,22 @@ Signup → First Purchase → Repurchase → Loyal → Churn
 
 을 계산한다.
 
+## ANA-007 Data Exploration (EDA) [PROJECT · v3.0]
+
+PRD §35.1. 관측 데이터로 다음을 산출한다.
+
+```text
+전체 이탈 고객 비율 · 기간별 추이
+구매 간격 분포
+처치군별 재구매율
+```
+
+결과: `results/eda/*.csv` · `results/eda/*.png` — **시스템 팀 관측 EDA(ANA-007 · 008)만** 둔다. 숨은 Persona 라벨 · `data/hidden/` · `data/ground_truth/` 를 쓰지 않는다(ISO-003). 시뮬 팀 내부 EDA 는 여기 두지 않는다(DOC-010).
+
+## ANA-008 Churn by Observable Tier [PROJECT · v3.0]
+
+관측 가능한 고객 등급별 이탈률을 낸다 — 가치 등급(구매 금액 구간) · 구매 횟수 · 가입 시기(신규 / 기존) · 주 구매 상품군. 등급 구간은 결과를 보기 전에 정한 고정 규칙(분위수 등)으로 나눈다.
+
 ---
 
 # 13. Feature Engineering
@@ -1079,6 +1095,8 @@ Focal Loss
 AUC-ROC >= 0.78
 ```
 
+**[v3.0]** SPLIT-004 의 Test — 최종 모델 학습 고객을 뺀 t2 고객 — 에서 GATE 3 동결 뒤 1회 판정한다. 고객이 겹치는 t2 평가(기존 고객의 미래 시점 평가, DR-179)는 따로 싣되 이 판정에 쓰지 않는다.
+
 ## ML-005 Hyperparameter Tuning [MUST]
 
 Grid Search 또는 Optuna.
@@ -1130,6 +1148,34 @@ cv_score
 test_score
 created_at
 ```
+
+## ML-009 Evaluation Set [MUST · v3.0]
+
+PRD §38.1. 후보 모델마다 다음을 낸다.
+
+```text
+roc_auc · pr_auc
+confusion_matrix (운영 임계값)
+precision · recall · f1
+lift_at_k · capture_rate_at_k   (k = 10%, 20%, 30%)
+brier · ece · 확률 분포(구간별 고객 수)
+```
+
+## ML-010 Segment-wise Performance [PROJECT · v3.0]
+
+PRD §38.2. ANA-008 등급과 AI 세그먼트(SEG-002)마다 ML-009 지표를 낸다. 성능이 낮은 고객군은 결과에 표시하고 숨기지 않는다. 모델 적용 범위를 고객군으로 제한할지는 Validation 으로만 정한다.
+
+## ML-011 Selection Rule & Display [MUST · v3.0]
+
+- 튜닝 · 모델 선택은 SPLIT-004 의 Validation(시간 순서 검증)으로 한다. Test · Final Holdout 은 쓰지 않는다.
+- 1차 기준 · 보조 확인 규칙을 GATE 3 전에 결정 기록(DR)으로 고정한다. 기본값: 1차 = 시간 순서 검증 ROC-AUC, 보조 = 상위 20% 리프트 · 보정.
+- 결과 파일에 `selection_basis` · `selection_metric` · 후보별 선택 점수를 남긴다.
+- **CLI 요약 · 대시보드 · `docs/model_report.md` 는 선택에 쓴 점수를 다른 점수(무작위 교차검증 등)와 구분해 같은 자리에 보여준다.**
+
+Acceptance Criteria:
+
+- 선택 점수가 가장 높은 후보와 `best_proposed` 가 일치한다.
+- CLI 요약만 읽어도 "어떤 점수로 무엇을 골랐는지"가 보인다.
 
 ---
 
@@ -1189,6 +1235,8 @@ docs/model_report.md
 
 동일 고객이 Train/Test에 동시에 포함되지 않아야 한다.
 
+**[v3.0]** 유지한다. 시간 분할(SPLIT-004)에서도 과제 Test 는 최종 모델의 학습 표본(t1 · t_prior)에 든 고객을 뺀다. Validation(시간 순서 검증)은 (고객, 기준일) 단위로 학습 · 평가 표본이 겹치지 않으면 된다(#218).
+
 ## SPLIT-002 Future Leakage Prevention
 
 Prediction Cutoff 이후 Event 사용 금지.
@@ -1197,9 +1245,24 @@ Prediction Cutoff 이후 Event 사용 금지.
 
 ML/DL/Ensemble 비교는 같은 Test Population에서 수행한다.
 
-## SPLIT-004 Temporal Split [PROJECT]
+## SPLIT-004 Temporal Split [PROJECT · v3.0 확정]
 
-가능하면 Temporal Split 우선. 정확한 Train/Val/Test 비율은 [TBD].
+PRD §43.1. 고정 비율이 아니라 기준일과 라벨 창으로 나눈다.
+
+| 구분 | 데이터 | 쓰임 |
+|---|---|---|
+| Train | t1 Feature · 탐색 실험 무처치군 42일 라벨 | 학습 |
+| Validation | t_prior 학습 → t1 평가(시간 순서 검증) | 튜닝 · 선택(ML-011) |
+| Test | t2 Feature · 무처치 분기 42일 라벨 — **최종 모델 학습 고객 제외**(SPLIT-001) | GATE 3 동결 뒤 1회 평가 · ML-004 |
+| Final Holdout | 별도 seed (HOLD-001) | GATE 4 |
+
+- 고객이 겹치는 t2 평가는 "기존 고객의 미래 시점 평가"(DR-179)로 따로 싣고 ML-004 판정에 쓰지 않는다.
+- 고객 분리 Test 의 고객 수 · 등급 분포(ANA-008)를 함께 적는다 — t1 탐색 실험 대상이 아니던 고객이 중심이라 구성이 다르다. 표본이 작아 AUC 를 낼 수 없으면 판정 불가와 사유를 적는다.
+- 무작위 5-Fold CV(ML-003)는 함께 싣되 선택 근거로 쓰지 않는다.
+
+## SPLIT-005 Rolling-origin Backtest [SHOULD · v3.0]
+
+사전 기간 안에서 기준일을 여러 번 옮겨 학습 → 평가를 반복하고, 기준일별 ML-009 지표의 평균 · 흔들림을 낸다. 채택한 시계열 검증 전략과 이유를 결정 기록으로 남긴다.
 
 ---
 
@@ -1255,6 +1318,10 @@ docs/uplift_analysis.md
 results/uplift_scores.csv
 results/uplift_segments.csv
 ```
+
+## UP-008 Learner Rationale [PROJECT · v3.0]
+
+PRD §46.1. `docs/uplift_analysis.md` 에 학습기별 비교 이유(S-learner 기준선 · T-learner · X-learner 와 군 크기 차이)와 Validation Qini 선택 결과를 적는다. 선택 점수 표시는 ML-011 과 같은 규칙을 따른다.
 
 ---
 
@@ -1455,6 +1522,18 @@ results/what_if_analysis.csv
 ```
 
 
+## OPT-007 Budget Rationale [PROJECT · v3.0]
+
+PRD §52.1. 결과 파일과 대시보드에 기준 예산을 세 가지로 함께 표시한다.
+
+```text
+C_rule (S1 계획 비용, DR-170)
+C_rule ÷ 규칙 대상 고객 수      — 고객당 단가
+C_rule ÷ 같은 기간 매출         — 매출 대비 비율
+```
+
+What-if 는 C_rule 배수와 함께 예산이 묶이는 구간(#274 에서 결과 전에 고정한 비율)을 포함한다.
+
 ---
 
 # 23. A/B Test
@@ -1550,7 +1629,13 @@ AI ROI
 = AI Net Incremental Value / AI Investment Cost
 ```
 
-AI 비용 정의는 Freeze 전에 확정한다.
+**[v3.0 확정]** AI Investment Cost 는 금액으로 계산할 수 있는 비용만 넣고, 로컬 PC 실행이라 학습 · 추론 · 모니터링 컴퓨팅을 0원으로 가정한다(ROI-007). 이 가정에서 위 식은 분모가 0 이므로 전략 비교의 대표 ROI 는 **증분 마케팅 ROI** 로 낸다.
+
+```text
+roi = incremental_profit_vs_S1 / (marketing_cost − marketing_cost_S1)
+```
+
+분모 ≤ 0 이면 계산 불가로 두고 사유를 적는다(0 으로 채우지 않는다).
 
 ## ROI-006 Interpretation Rule
 
@@ -1561,7 +1646,21 @@ Revenue 증가 + Profit 감소
 Retention 증가 + Coupon/Marketing Cost 폭증
 ```
 
-최종 판단은 Incremental Profit과 AI ROI까지 포함한다.
+**[v3.0]** 최종 판단은 Incremental Profit 과 증분 마케팅 ROI(ROI-005)로 한다. 추가 마케팅비 ≤ 0 이면 ROI 는 계산 불가로 두고 사유와 구분(`roi_case`)을 적는다. AI ROI 는 ROI-007 서버 비용 민감도 표에서만 "AI ROI(서버 비용 가정)"으로 따로 표시한다.
+
+## ROI-007 Cost Scope & Sensitivity [PROJECT · v3.0]
+
+| 항목 | 값 |
+|---|---|
+| 개발 인력 · 시간 | 제외 — 금액 1대1 환산 불가 |
+| 컴퓨팅(학습 · 추론 · 모니터링) | 0원 가정 — 로컬 실행 |
+| 마케팅 비용 | 측정값(ROI-002) |
+
+서버 비용 민감도: 월 서버 비용을 몇 단계로 가정해 AI Net Incremental Value · "AI ROI(서버 비용 가정)" 을 함께 낸다. 이 가정과 한계는 `docs/` limitations 에 적는다.
+
+## ROI-008 Agent Operating Cost [PROJECT · v3.0]
+
+분석 에이전트(AGT)의 LLM 호출 비용을 호출 단위로 기록한다. 전략 실행 비용이 아니므로 전략 ROI 에 넣지 않고 "분석 운영비"로 따로 표시한다.
 
 ---
 
@@ -1576,6 +1675,7 @@ S2 Churn AI
 S3 Churn + Uplift
 S4 Churn + Uplift + CLV
 S5 Full AI + Budget Optimization
+S6 Rule + AI                      (v3.0, STR-004)
 ```
 
 ## STR-002 Same Environment [PROJECT]
@@ -1594,7 +1694,7 @@ Random Seed Design
 
 ## STR-003 Final Table
 
-| Strategy | Churn | Retention | Repurchase | Revenue | Marketing Cost | Contribution Profit | Incremental Profit | AI ROI |
+| Strategy | Churn | Retention | Repurchase | Revenue | Marketing Cost | Contribution Profit | Incremental Profit | 증분 마케팅 ROI |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | No Action | | | | | | | | |
 | Rule Based | | | | | | | | |
@@ -1602,6 +1702,28 @@ Random Seed Design
 | Churn + Uplift | | | | | | | | |
 | + CLV | | | | | | | | |
 | Full AI + Budget | | | | | | | | |
+| Rule + AI (S6) | | | | | | | | |
+
+**[v3.0]**
+
+- 증분 마케팅 ROI = ROI-005 식. 추가 마케팅비 ≤ 0 이면 계산 불가 + 사유 · 구분(`roi_case`), 빈칸이나 0 으로 두지 않는다.
+- AI ROI 는 이 표에 넣지 않는다 — ROI-007 민감도 표의 "AI ROI(서버 비용 가정)".
+- S6 은 분기 실측 전에는 "What-if 기대값" 행으로 구분해 싣고 실측 행과 섞지 않는다(STR-004).
+
+## STR-004 Hybrid Strategy (S6) [PROJECT · v3.0]
+
+PRD §61.1.
+
+```text
+대상 = S1 규칙 대상(BASE-002) 전원
+처치 = 고객별로 AI 가 T1~T4 중 선택
+예산 상한 = C_rule
+```
+
+- 형태(#274 D-1)는 결과를 보기 전에 실제 캠페인 운영 형태를 기준으로 골랐다.
+- 1차 평가는 What-if 기대값, GATE 3 전에 시뮬레이터 분기 실측을 추가한다. 분기를 더할 때 분기 프로토콜 · 결과 파일 · S8 연결 키를 시뮬 팀과 맞춘다.
+- **분기 실측 완료는 GATE 3 동결 조건이다.** 실측 전 S6 값은 STR-003 · DB-016 에서 "What-if 기대값"으로 표시하고 실측값과 섞지 않는다.
+- S6 에서 아낀 예산을 규칙 밖 고객에게 쓰는 확장은 What-if 로만 낸다.
 
 ---
 
@@ -1650,13 +1772,15 @@ Simulator Version Up
 S0 = No Marketing
 ```
 
-## BASE-002 Rule-based [PROJECT][TBD]
-
-예:
+## BASE-002 Rule-based [PROJECT · v3.0 확정 표기]
 
 ```text
-최근 N일 미구매 → Win-back Coupon
+마지막 구매 후 28~90일 · 주문 2회 이상
+→ T3 (7,000원 쿠폰)
+순서: 마지막 구매가 오래된 고객부터
 ```
+
+정본은 `src/decision/strategies.py` 의 `S1_RULE` 과 DR-145 다. GATE 2 에서 잠근다(BASE-003).
 
 ## BASE-003 Baseline Lock
 
@@ -1782,6 +1906,7 @@ dashboard/  (Next.js)
 ```
 
 - 별도 API 서버를 두지 않는다. 요구되는 갱신은 수동 새로고침(DB-011)뿐이고 실시간 조회가 없다.
+- **예외(v3.0):** 분석 에이전트(AGT)는 대시보드 서버 쪽에서 외부 LLM API 를 호출한다. 도구는 이 절의 결과 파일만 읽는다 — 우리 쪽 API 서버를 따로 두지 않는다.
 - 결과 파일이 없는 초기 상태에서는 **생성 방법을 안내**한다 (SYS-001 Acceptance Criteria와 동일).
 - 결과 파일에는 `data_version` · `simulator_commit` · 생성 시각을 포함해 대시보드가 **무엇을 보여주고 있는지** 표시할 수 있게 한다.
 
@@ -1792,6 +1917,42 @@ dashboard/  (Next.js)
 - 읽기 허용: `results/`, `data/processed/`
 - 접근 금지: `data/hidden/`, `data/ground_truth/`, `src/simulator/`
 - `dashboard/`에도 `AGENTS.md`와 `CLAUDE.md`를 둔다 (ISO-004)
+
+## DB-015 Model Selection Basis View [MUST · v3.0]
+
+이탈 · Uplift 화면에 고른 모델 · 선택 기준 · 선택 점수를 다른 점수와 구분해 표시한다(ML-011). ML-009 지표(혼동행렬 · 상위 리프트 · 확률 분포)와 ML-010 고객군별 지표를 보인다.
+
+## DB-016 Strategy Outcome Change View [PROJECT · v3.0]
+
+PRD §67.2. 같은 예산에서 S1 · S4 · S5 · S6 를 썼을 때 세그먼트별 재구매 · 이탈 고객 수의 S0 대비 변화를 한 화면에 보인다. 화면 첫 줄에 "결정할 것"과 근거 수치를 둔다. S6 분기 실측 전에는 S6 을 "What-if 기대값"으로 구분 표시한다(STR-004).
+
+# 28.1 Analysis Agent (AGT) [PROJECT · v3.0]
+
+PRD §67.1.
+
+## AGT-001 Embedded Panel
+
+대시보드 안의 패널로 제공한다(별도 챗봇 앱이 아니다). 고객 · 세그먼트 · 전략 화면에서 열 수 있다.
+
+## AGT-002 Read-only Tools
+
+도구는 결과 파일(DB-013)을 읽어 값을 돌려주기만 한다 — 고객 조회 · 세그먼트 요약 · 전략 비교 · 예산 What-if · 모델 선택 근거. 새 지표를 계산하지 않는다(DB-012). 쓰기 · 발송 · 설정 변경 도구는 두지 않는다.
+
+## AGT-003 Grounded Text Output
+
+답은 텍스트 요약 + 근거 수치 + 출처 파일로 낸다. 수치는 도구가 돌려준 값만 쓴다. 추천은 하되 실행하지 않는다.
+
+## AGT-004 Isolation
+
+DB-014 와 같은 제약을 받는다. `data/hidden/` · `data/ground_truth/` · 시뮬레이터 내부를 도구 입력이나 프롬프트에 넣지 않는다.
+
+## AGT-005 Absence State
+
+API 키 미설정 · 호출 실패 · 도구 결과 파일 없음은 각각 그대로 표시한다. 빈 답이나 추측으로 채우지 않는다.
+
+## AGT-006 Cost Log
+
+호출마다 모델 · 입출력 토큰 · 비용을 기록한다(ROI-008). API 키는 환경 변수로만 받고 저장소에 넣지 않는다.
 
 ---
 
@@ -1992,6 +2153,28 @@ Uplift 방법, CATE, Qini/Uplift, 4분면 해석.
 ## DOC-006 A/B Report [MUST]
 
 Power, Sample Size, Test, p-value, CI, 해석.
+
+## DOC-007 Company & Customer Rationale [PROJECT · v3.0]
+
+PRD §5.4 · §17.1. 가정한 회사 상황, 참고 자료 → 고객 유형 · 행동 가정 → 생성 수치의 흐름. 숨은 값은 적지 않는다. 담당: 시뮬 팀.
+
+## DOC-008 Churn Definition Rationale [PROJECT · v3.0]
+
+PRD §28.1. 이탈 기준의 근거(구매 주기 분포 + 공개 참고 자료, 출처 포함).
+
+## DOC-009 Root-cause Procedure [PROJECT · v3.0]
+
+PRD §80 Risk 11. 결과가 나쁠 때 모델 문제와 데이터 문제를 가르는 절차와 팀 간 질문 경로.
+
+## DOC-010 EDA Report [PROJECT · v3.0]
+
+ANA-007 · ANA-008 결과 해석. 시스템 팀 EDA 와 시뮬 팀 EDA 는 각각 따로 쓰고 서로의 비공개 정보를 담지 않는다.
+
+| | 시스템 팀 EDA | 시뮬 팀 EDA |
+|---|---|---|
+| 대상 | 관측 이벤트 · 탐색 실험(ANA-007 · 008) | Persona 설계 의도 대비 생성 결과 |
+| 게시 위치 | `results/eda/` · 대시보드 · 리포트 | 시뮬 팀 내부 문서(시스템 팀 must_not_read) |
+| 팀 간 공유 | 시뮬 팀은 `results/` 를 읽지 않는다 | 관측 통계 공개판(#163)만 — Persona 라벨 · 생성 규칙 · 처치 효과 실측 제외 |
 
 ---
 
@@ -2254,6 +2437,22 @@ Power Analysis, p-value, 95% CI 존재.
 
 Fresh Clone에서 `docker-compose up` 성공.
 
+## AT-ML-03 Selection Basis [v3.0]
+
+`churn_eval` 의 선택 점수 최댓값 후보 = `best_proposed`, CLI 요약에 선택 기준 · 선택 점수 표시.
+
+## AT-ANA-03 EDA [v3.0]
+
+`results/eda/` 에 전체 이탈률 · 등급별 이탈률 · 구매 간격 분포가 생성된다. hidden · ground truth 경로를 읽지 않는다. 시뮬 팀 내부 EDA(Persona 별 생성 결과) 파일이 `results/eda/` 에 없다.
+
+## AT-STR-01 Hybrid Strategy [v3.0]
+
+S6 대상 = S1 대상, S6 계획 비용 ≤ C_rule. GATE 3 전: S6 분기 실측 결과가 `strategy_comparison` 에 S1~S5 와 같은 측정 기준으로 있다. 실측 전 표 · 화면의 S6 값에는 "What-if 기대값" 표시가 있다.
+
+## AT-AGT-01 Agent [v3.0]
+
+API 키가 없을 때 "미설정"이 표시되고, 키가 있을 때 고객 조회 질문에 근거 수치와 출처 파일이 함께 나온다. 쓰기 도구가 없다. 답변의 수치가 도구 반환값과 일치한다(AGT-003). API 호출 실패와 결과 파일 없음에서 각각 사유가 표시되고 수치를 지어내지 않는다(AGT-005).
+
 ---
 
 # 36. Assignment Traceability Matrix
@@ -2394,7 +2593,7 @@ docker-compose up
 - [TBD] Tree Models 2종
 - [TBD] Imbalance Method
 - [TBD] Tuning Method
-- [TBD] Train/Val/Test
+- [v3.0 확정] Train/Val/Test — SPLIT-004
 - [TBD] DL Architecture
 - [TBD] Ensemble Method
 
@@ -2416,10 +2615,10 @@ docker-compose up
 
 ## AI ROI
 
-- [TBD] AI Development Cost
-- [TBD] Operating Cost
-- [TBD] Monitoring Cost
-- [TBD] Amortization Period
+- [v3.0 확정] AI Development Cost — 제외(시간 비용)
+- [v3.0 확정] Operating Cost — 컴퓨팅 0원 가정, 서버 비용은 민감도(ROI-007)
+- [v3.0 확정] Monitoring Cost — 0원 가정
+- [v3.0 확정] Amortization Period — 해당 없음(개발비 제외)
 
 ## Infrastructure
 
@@ -2480,6 +2679,13 @@ S1 Rule Based
 - Budget Policy
 
 Environment 변경 금지.
+
+v3.0 — GATE 3 동결 조건에 추가:
+
+- 모델 선택 기준 DR 고정(ML-011)
+- 혼합 전략 S6 형태 고정과 **분기 실측 완료**(STR-004 · AT-STR-01) — 실측 전 S6 은 What-if 기대값으로만 표시
+- Final Holdout(GATE 4)에 쓸 모델 · 정책 · seed 고정. 과제 Test(SPLIT-004 · ML-004) 1회 평가는 동결 **뒤**에 한다
+- GATE 4 결과를 본 뒤에는 위 항목을 바꾸지 않는다
 
 ## GATE 4 — Final Holdout
 
@@ -2592,6 +2798,16 @@ Development에서 확정된 최종 Strategy만 별도 Seed에서 평가한다.
 - [ ] Environment Freeze
 - [ ] Baseline Freeze
 - [ ] Final Holdout
+
+## v3.0 추가
+
+- [ ] ML-009 ~ ML-011 · DB-015
+- [ ] SPLIT-004 표 · SPLIT-005 반복 검증
+- [ ] ANA-007 · ANA-008 · DOC-010
+- [ ] DOC-007 · DOC-008 · DOC-009
+- [ ] OPT-007 · ROI-007 · ROI-008
+- [ ] STR-004 결과 · DB-016
+- [ ] AGT-001 ~ AGT-006
 
 ---
 
