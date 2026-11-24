@@ -39,6 +39,7 @@
   - 최종 발표를 "상황 → 문제 → 해결 → 실험 결과" 흐름으로 재구성 (§93)
   - v3.0 완료 정의 (§90), 상태표 갱신 · 문서 끝 광고 문구 삭제 (§95)
   - 리뷰 반영(2026-11-23, Plan #6) — 과제 Test 는 학습 고객을 뺀 t2 고객으로(§43.1), 대표 ROI = 증분 마케팅 ROI(§65), EDA 게시 위치 · 공개 범위(§35.1), S6 분기 실측을 GATE 3 동결 조건으로(§61.1, §67.2, §84)
+  - 리뷰 반영 2(2026-11-24, Plan #6) — 최종 평가표를 SRS STR-003 에 맞춤(증분 마케팅 ROI 열 · S6 행, §92), 발표 지표를 기본 · 서버 비용 민감도로 나눔(§93), KPI 목록 · 모니터링 트리거의 AI ROI 를 같은 규칙으로(§66.3, §71)
 - **v2.3 (2026-09-10)** [PROJECT-DECISION]
   - §69 Dashboard Technology 의 [TBD] 를 **Next.js + TypeScript** 로 확정
   - 대시보드 데이터 전달 경로를 결과 파일 읽기로 확정 (§69.1)
@@ -2256,7 +2257,7 @@ over Rule-based Baseline
 - Incremental Revenue
 - Incremental Profit
 - ROI
-- AI ROI
+- AI ROI — **[v3.0]** 대표 ROI 는 증분 마케팅 ROI 다. AI ROI 는 서버 비용 민감도에서만 "AI ROI(서버 비용 가정)"으로 낸다(§65)
 
 ## 66.4 Churn Model KPI
 
@@ -2511,6 +2512,8 @@ Marketing Cost ↑
 Uplift ↓
 → Treatment Policy Review
 ```
+
+**[v3.0]** `AI ROI < Rule Baseline` 은 **S1 대비 증분이익 < 0** 으로 판정한다. AI ROI 는 로컬 컴퓨팅 0원 가정에서 계산되지 않는다(§64 · §65).
 
 ---
 
@@ -3657,7 +3660,9 @@ Experiment Tracking / Model Registry.
 
 # 92. Final Evaluation Table
 
-| Strategy | Churn | Retention | Repurchase | Revenue | Marketing Cost | Contribution Profit | Incremental Profit | AI ROI |
+**[v3.0]** 최종 평가표의 정본은 **SRS STR-003** 이고 열 · 행이 같다. v2 의 마지막 열 `AI ROI` 를 증분 마케팅 ROI 로 바꾸고 S6 행을 더했다(§65 · §61.1).
+
+| Strategy | Churn | Retention | Repurchase | Revenue | Marketing Cost | Contribution Profit | Incremental Profit | 증분 마케팅 ROI |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | No Action | | | | | | | | |
 | Rule Based | | | | | | | | |
@@ -3665,6 +3670,11 @@ Experiment Tracking / Model Registry.
 | Churn + Uplift | | | | | | | | |
 | + CLV | | | | | | | | |
 | Full AI + Budget | | | | | | | | |
+| Rule + AI (S6) | | | | | | | | |
+
+- 증분 마케팅 ROI = S1 대비 증분이익 ÷ S1 대비 추가 마케팅비(§64, SRS ROI-005). 추가 마케팅비 ≤ 0 이면 계산 불가로 두고 사유와 구분을 적는다(§65) — 빈칸이나 0 으로 두지 않는다.
+- AI ROI 는 이 표에 넣지 않는다. 서버 비용을 가정한 민감도 표에 **"AI ROI(서버 비용 가정)"** 으로 따로 싣는다(§64, SRS ROI-007).
+- S6 은 분기 실측 전에는 "What-if 기대값" 행으로 구분해 싣고 실측 행과 섞지 않는다(§61.1). 분기 실측 완료는 GATE 3 동결 조건이다(§84).
 
 ---
 
@@ -3706,16 +3716,21 @@ Experiment Tracking / Model Registry.
 
 > 가상 데이터라는 전제, 로컬 학습 비용 0원 가정, 효과 크기 가정. 실제 운영으로 옮길 때 필요한 것.
 
-측정해 보여줄 값:
+측정해 보여줄 값 — **[v3.0]** 기본 지표와 서버 비용 민감도를 나눈다(§65). 기본 지표는 §92 최종 평가표(SRS STR-003)와 같다.
 
 ```text
-Retention
-Churn
-Repurchase
-Revenue
-Marketing Cost
-Incremental Profit
-AI ROI
+기본 — 전략 비교(§92 · SRS STR-003)
+  Retention
+  Churn
+  Repurchase
+  Revenue
+  Marketing Cost
+  Incremental Profit
+  증분 마케팅 ROI   (추가 마케팅비 ≤ 0 이면 계산 불가 + 구분)
+
+민감도 — 서버 비용 가정(§64 · SRS ROI-007)
+  AI Net Incremental Value
+  AI ROI(서버 비용 가정)
 ```
 
 ---
