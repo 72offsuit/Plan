@@ -3,29 +3,29 @@ version: alpha
 name: Ecommerce & Codyssey Shared Design
 description: 커머스와 분석 대시보드의 데스크톱 중심 공유 디자인 초안
 colors:
-  primary-hover: "#2D00F7"
-  primary: "#6A00F4"
-  secondary: "#8900F2"
-  promotion-ink: "#A100F2"
-  brand-05: "#B100E8"
-  brand-06: "#BC00DD"
-  brand-07: "#D100D1"
-  brand-08: "#DB00B6"
-  brand-09: "#E500A4"
-  accent: "#F20089"
+  primary-hover: "#1957C2"
+  primary: "#1B64DA"
+  secondary: "#3182F6"
+  promotion-ink: "#1957C2"
+  brand-05: "#C9E2FF"
+  brand-06: "#90C2FF"
+  brand-07: "#64A8FF"
+  brand-08: "#3182F6"
+  brand-09: "#1957C2"
+  accent: "#F04452"
   background: "#FFFFFF"
   surface: "{colors.background}"
-  surface-muted: "#F5F5F5"
-  surface-selected: "#F4EEFF"
-  text: "#171717"
-  text-secondary: "#525252"
-  text-muted: "#6B6B6B"
+  surface-muted: "#F2F4F6"
+  surface-selected: "#E8F3FF"
+  text: "#191F28"
+  text-secondary: "#4E5968"
+  text-muted: "#5F6B7A"
   on-primary: "{colors.background}"
-  border: "#E5E5E5"
-  border-control: "#737373"
+  border: "#E5E8EB"
+  border-control: "#7D8896"
   focus: "{colors.primary-hover}"
-  disabled-background: "#E5E5E5"
-  disabled-text: "#737373"
+  disabled-background: "#E5E8EB"
+  disabled-text: "#6B7684"
   success: "#166534"
   success-surface: "#F0FDF4"
   warning: "#854D0E"
@@ -112,9 +112,9 @@ spacing:
   control-lg: 48px
 rounded:
   none: 0px
-  sm: 4px
-  md: 8px
-  lg: 12px
+  sm: 8px
+  md: 12px
+  lg: 20px
   full: 9999px
 components:
   button-primary:
@@ -156,7 +156,7 @@ components:
   product-card:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
-    rounded: "{rounded.none}"
+    rounded: "{rounded.lg}"
   metric-card:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
@@ -173,7 +173,7 @@ components:
 
 ## Overview
 
-반복 구매형 장보기 커머스와 해당 서비스의 데이터를 확인하는 Codyssey 대시보드에 적용하는 디자인 기준입니다. 커머스에서는 상품 탐색과 가격 비교, 대시보드에서는 수치 비교와 상태 판독을 우선합니다. 흰 바탕 위에 상품 이미지와 정보를 놓고, 선명한 보라색 동작과 제한적인 핑크색 강조로 두 화면의 정체성을 연결합니다.
+반복 구매형 장보기 커머스와 해당 서비스의 데이터를 확인하는 Codyssey 대시보드에 적용하는 디자인 기준입니다. 커머스에서는 상품 탐색과 가격 비교, 대시보드에서는 수치 비교와 상태 판독을 우선합니다. 흰 바탕 위에 상품 이미지와 정보를 놓고, 파란색 동작과 제한적인 빨간색 강조로 두 화면의 정체성을 연결합니다.
 
 ### 문서 상태와 적용 범위
 
@@ -195,15 +195,15 @@ components:
 
 ### 팔레트 역할
 
-사용자가 지정한 팔레트의 원래 순서는 `primary-hover`, `primary`, `secondary`, `promotion-ink`, `brand-05`부터 `brand-09`, `accent`입니다. 10색은 밝기 단계가 아니라 브랜드 색상 묶음입니다. 전체를 한 화면에 같은 비중으로 배치하지 않습니다.
+2026-12-08 에 보라 · 핑크 팔레트를 파랑 · 회색 팔레트로 바꿨습니다(리드 결정 — 발표 자료와 같은 색 체계). 브랜드 색은 `primary-hover`, `primary`, `secondary`, `promotion-ink`, `brand-05`부터 `brand-09`, `accent`입니다. `brand-05`에서 `brand-09`는 옅은 파랑에서 짙은 파랑으로 가는 단계이고, `secondary`(#3182F6)는 글자가 아닌 그림 · 로고 · 큰 면에 쓰는 밝은 파랑입니다. 전체를 한 화면에 같은 비중으로 배치하지 않습니다.
 
 | 토큰 | 역할 | 사용 조건 |
 | --- | --- | --- |
 | `primary` | 주요 동작, 선택, 링크 | 결제 진행·필터 적용 등 각 작업 영역의 대표 동작 |
 | `primary-hover` | 주요 동작 호버·누름 | 기본보다 더 짙은 동작 피드백 |
-| `secondary` | 보조 브랜드 강조 | 주요 동작과 경쟁하지 않는 선택적 강조 |
+| `secondary` | 보조 브랜드 강조 | 주요 동작과 경쟁하지 않는 선택적 강조. 흰 바탕의 작은 글자와 흰 글자 버튼에는 사용하지 않음(대비 3.71:1) |
 | `promotion-ink` | 혜택·할인 문구 | 흰 바탕의 작은 글자에도 사용하는 진한 강조색 |
-| `accent` | 핑크 포인트 | 장식, 강조선, 작은 마크. 본문·작은 가격·흰 글자 버튼에는 사용하지 않음 |
+| `accent` | 빨강 포인트 | 장식, 강조선, 작은 마크. 본문·작은 가격·흰 글자 버튼에는 사용하지 않음 |
 | `brand-05` … `brand-09` | 확장 브랜드 색 | 캠페인 등 별도 시각 검토가 있는 경우만 사용 |
 | `background`, `surface`, `surface-muted` | 페이지·콘텐츠·보조 영역 | 커머스는 흰 바탕, 대시보드 작업 영역은 옅은 회색 바탕 가능 |
 | `surface-selected` | 선택 영역 | `primary` 글자·선택 표시와 함께 사용 |
@@ -212,15 +212,15 @@ components:
 | `border-control` | 입력·선택 컨트롤 경계 | 흰 바탕에서 조작 영역을 구별해야 할 때 |
 | `success`, `warning`, `error`, `info` | 의미 있는 상태 | 각각 대응하는 `*-surface` 위의 글자·아이콘과 상태명 |
 
-중성색, 옅은 보라색 배경, 성공·경고·오류 색은 가독성과 상태 구분을 위한 보조색 제안입니다. 브랜드 팔레트를 대체하지 않습니다. 핑크를 오류, 보라색을 성공으로 임의 대응하지 않습니다.
+중성색, 옅은 파란색 배경, 성공·경고·오류 색은 가독성과 상태 구분을 위한 보조색 제안입니다. 브랜드 팔레트를 대체하지 않습니다. 빨강 포인트(`accent`)를 오류, 파란색을 성공으로 임의 대응하지 않습니다.
 
 ### 대비와 상태 구분
 
 일반 텍스트는 배경 대비 4.5:1 이상, 큰 글자와 필요한 컨트롤 경계·상태 표시는 3:1 이상을 기준으로 합니다. 큰 글자는 24px 이상 또는 굵은 18.67px 이상입니다. 작은 혜택 문구에 큰 글자 기준을 적용하지 않습니다.
 
-흰색과의 계산 대비는 `primary` 7.19:1, `primary-hover` 8.56:1, `accent` 4.09:1입니다. 따라서 `accent` 위의 흰 작은 글자와 흰 바탕의 핑크 작은 글자는 허용하지 않습니다. `text-muted`는 흰색 또는 `surface-muted`에만 사용하고 색이 있는 배경에서는 해당 상태 글자색을 사용합니다.
+흰색과의 계산 대비는 `primary` 5.41:1, `primary-hover` 6.60:1, `secondary` 3.71:1, `accent` 3.71:1입니다. 따라서 `accent`·`secondary` 위의 흰 작은 글자와 흰 바탕의 `accent`·`secondary` 작은 글자는 허용하지 않습니다. `primary` 글자는 `surface-selected` 위에서 4.82:1, `surface-muted` 위에서 4.91:1이고, `text-muted`는 흰색에서 5.43:1, `surface-muted`에서 4.92:1입니다. `border-control`은 흰색과 3.60:1입니다. `text-muted`는 흰색 또는 `surface-muted`에만 사용하고 색이 있는 배경에서는 해당 상태 글자색을 사용합니다.
 
-포커스는 `focus` 색의 2px 외곽선과 2px 간격으로 표시합니다. 보라색 버튼에도 흰 간격을 두어 경계를 분리합니다. 오류는 문구·아이콘, 선택은 체크·윤곽, 차트는 레이블·선 모양을 병행합니다. 색상만으로 의미를 전달하지 않습니다.
+포커스는 `focus` 색의 2px 외곽선과 2px 간격으로 표시합니다. 주색 버튼에도 흰 간격을 두어 경계를 분리합니다. 오류는 문구·아이콘, 선택은 체크·윤곽, 차트는 레이블·선 모양을 병행합니다. 색상만으로 의미를 전달하지 않습니다.
 
 ## Typography
 
