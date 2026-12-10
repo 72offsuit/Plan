@@ -1,8 +1,11 @@
 # Plan — 기획 문서 · 공통 규칙
 
 팀 72offsuit 의 프로젝트 「AI ROI — 쿠폰, 누구에게 보내야 남을까」에서 **무엇을 만들지와 어떻게 일할지**를 적어 둔 저장소입니다.
-코드는 없고 문서만 있습니다. 두 서비스 저장소(`AI_ROI` · `Ecommerce_Service`)에 `Plan/` 경로의 서브모듈로 연결되어 있습니다.
+코드는 없고 문서만 있습니다. 두 서비스 저장소([`AI_ROI`](https://github.com/72offsuit/AI_ROI) ·
+[`Ecommerce_Service`](https://github.com/72offsuit/Ecommerce_Service))에 `Plan/` 경로의 서브모듈로 연결되어 있습니다.
 프로젝트 전체 소개는 [조직 첫 화면](https://github.com/72offsuit)에 있습니다.
+
+2026-12-10 에 공개로 전환했습니다(두 서비스 저장소도 공개입니다). 문서에 나오는 고객과 금액은 모두 가상 값입니다.
 
 ## 문서
 
